@@ -196,9 +196,10 @@
       line-height: 1.15;
     }
 
-    /* 輸入欄位 */
+    /* 輸入與下拉欄位 */
     input[type="text"],
-    input[type="number"] {
+    input[type="number"],
+    select.form-select {
       font-family: inherit;
       font-size: inherit;
       background: transparent;
@@ -206,12 +207,18 @@
       border-bottom: 1px dashed rgba(0, 0, 0, 0.35);
       color: #111;
       outline: none;
-      padding: 0 3px;
+      padding: 0 2px;
+    }
+
+    select.form-select {
+      width: 100%;
+      cursor: pointer;
     }
 
     input[type="text"]:focus,
-    input[type="number"]:focus {
-      background: rgba(255, 255, 255, 0.65);
+    input[type="number"]:focus,
+    select.form-select:focus {
+      background: rgba(255, 255, 255, 0.75);
       border-bottom-color: #2563eb;
     }
 
@@ -430,8 +437,11 @@
       }
 
       input[type="text"],
-      input[type="number"] {
+      input[type="number"],
+      select.form-select {
         border-bottom-color: transparent;
+        appearance: none;
+        -webkit-appearance: none;
       }
 
       .cut-line {
@@ -461,10 +471,6 @@
       <button class="btn btn-primary" id="btnPrint">列印 / 另存 PDF</button>
     </div>
   </div>
-
-  <!-- 雲端名單自動完成清單 -->
-  <datalist id="studentIdList"></datalist>
-  <datalist id="studentNameList"></datalist>
 
   <!-- 三聯單容器 -->
   <div class="sheets-container" id="sheetsContainer"></div>
@@ -534,7 +540,7 @@
           <div class="slip-top">
             <div class="top-left">
               <span>敬會</span>
-              <input type="text" class="w-md" data-field="teacher" placeholder="姓名">
+              <input type="text" class="w-md" data-field="teacher" placeholder="導師姓名">
               <span>老師（</span>
               <input type="text" class="w-sm" data-field="subject" placeholder="科別">
               <span>科）</span>
@@ -561,11 +567,19 @@
             <!-- 第一列：班級 / 學號 / 姓名 / 登記日期 -->
             <tr>
               <td class="label-center">班<br>級</td>
-              <td><input type="text" class="w-full" data-field="className"></td>
+              <td>
+                <select class="form-select" data-field="className">
+                  <option value="">請選擇班級</option>
+                </select>
+              </td>
               <td class="label-center">學<br>號</td>
-              <td><input type="text" class="w-full" data-field="studentId" list="studentIdList" placeholder="輸入學號"></td>
+              <td>
+                <select class="form-select" data-field="studentId">
+                  <option value="">請選擇學號</option>
+                </select>
+              </td>
               <td class="label-center">姓<br>名</td>
-              <td><input type="text" class="w-full" data-field="studentName" list="studentNameList" placeholder="輸入姓名"></td>
+              <td><input type="text" class="w-full" data-field="studentName" placeholder="自動帶出"></td>
               <td class="label-center">登<br>記<br>日<br>期</td>
               <td style="text-align: center;">
                 <input type="text" class="w-xs" data-field="regYear">年
@@ -683,8 +697,41 @@
     const container = document.getElementById("sheetsContainer");
     container.innerHTML = copies.map(buildSlipHTML).join("");
 
+    // 更新所有班級與學號下拉選單
+    function rebuildRosterSelects() {
+      const classes = [...new Set(roster.map(s => String(s.className || "").trim()).filter(Boolean))];
+      if (state.className && !classes.includes(state.className)) {
+        classes.unshift(state.className);
+      }
+
+      document.querySelectorAll('select[data-field="className"]').forEach((sel) => {
+        sel.innerHTML =
+          `<option value="">請選擇班級</option>` +
+          classes.map(c => `<option value="${c}">${c}</option>`).join("");
+        sel.value = state.className || "";
+      });
+
+      const filteredStudents = state.className
+        ? roster.filter(s => String(s.className || "").trim() === state.className)
+        : roster;
+
+      document.querySelectorAll('select[data-field="studentId"]').forEach((sel) => {
+        const options = filteredStudents.map(s => {
+          const id = String(s.studentId || "").trim();
+          const name = String(s.studentName || "").trim();
+          return `<option value="${id}">${id}${name ? ` - ${name}` : ""}</option>`;
+        });
+        if (state.studentId && !filteredStudents.some(s => String(s.studentId).trim() === state.studentId)) {
+          options.unshift(`<option value="${state.studentId}">${state.studentId}</option>`);
+        }
+        sel.innerHTML = `<option value="">請選擇學號</option>` + options.join("");
+        sel.value = state.studentId || "";
+      });
+    }
+
     // 將狀態同步到所有聯的欄位
     function syncAllInputs() {
+      rebuildRosterSelects();
       document.querySelectorAll("[data-field]").forEach((el) => {
         const key = el.dataset.field;
         if (el.type === "checkbox") {
@@ -695,25 +742,22 @@
       });
     }
 
-    // 依學號或姓名比對雲端名單並自動帶出
-    function tryAutoFill(key, val) {
-      if (!roster.length) return;
-      const trimmed = val.trim();
-      if (!trimmed) return;
+    // 依班級與學號帶出學生與導師資料
+    function applyStudentMatch() {
+      if (!roster.length || !state.studentId) return;
+      const targetId = String(state.studentId).trim();
+      const targetClass = String(state.className || "").trim();
 
-      let match = null;
-      if (key === "studentId") {
-        match = roster.find(s => String(s.studentId).trim() === trimmed);
-      } else if (key === "studentName") {
-        match = roster.find(s => String(s.studentName).trim() === trimmed);
-      }
+      const match =
+        roster.find(s => String(s.studentId).trim() === targetId && (!targetClass || String(s.className).trim() === targetClass)) ||
+        roster.find(s => String(s.studentId).trim() === targetId);
 
       if (match) {
         state.className = match.className || state.className;
         state.studentId = match.studentId || state.studentId;
-        state.studentName = match.studentName || state.studentName;
-        state.teacher = match.teacher || state.teacher;
-        state.subject = match.subject || state.subject;
+        state.studentName = match.studentName || "";
+        state.teacher = match.teacher || "";
+        state.subject = match.subject || "";
         syncAllInputs();
       }
     }
@@ -721,7 +765,7 @@
     // 監聽輸入與勾選，即時同步三聯
     container.addEventListener("input", (e) => {
       const target = e.target;
-      if (!target.dataset.field) return;
+      if (!target.dataset.field || target.tagName === "SELECT") return;
       const key = target.dataset.field;
       state[key] = target.type === "checkbox" ? target.checked : target.value;
 
@@ -733,10 +777,6 @@
           el.value = state[key];
         }
       });
-
-      if (key === "studentId" || key === "studentName") {
-        tryAutoFill(key, target.value);
-      }
     });
 
     container.addEventListener("change", (e) => {
@@ -749,8 +789,37 @@
         document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
           el.checked = state[key];
         });
-      } else if (key === "studentId" || key === "studentName") {
-        tryAutoFill(key, target.value);
+        return;
+      }
+
+      state[key] = target.value;
+
+      if (key === "className") {
+        // 切換班級時若目前學號不屬於該班，先清空學號與帶出欄位
+        const belongs = roster.some(
+          s => String(s.className).trim() === state.className &&
+               String(s.studentId).trim() === state.studentId
+        );
+        if (!belongs) {
+          state.studentId = "";
+          state.studentName = "";
+          state.teacher = "";
+          state.subject = "";
+        }
+        syncAllInputs();
+      } else if (key === "studentId") {
+        if (!state.studentId) {
+          state.studentName = "";
+          state.teacher = "";
+          state.subject = "";
+          syncAllInputs();
+        } else {
+          applyStudentMatch();
+        }
+      } else {
+        document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
+          if (el !== target) el.value = state[key];
+        });
       }
     });
 
@@ -776,16 +845,7 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         roster = Array.isArray(data) ? data : [];
-
-        const idList = document.getElementById("studentIdList");
-        const nameList = document.getElementById("studentNameList");
-        idList.innerHTML = roster
-          .map(s => `<option value="${s.studentId}">${s.className} ${s.studentName}</option>`)
-          .join("");
-        nameList.innerHTML = roster
-          .map(s => `<option value="${s.studentName}">${s.className} ${s.studentId}</option>`)
-          .join("");
-
+        rebuildRosterSelects();
         showToast(`已載入 ${roster.length} 筆名單`);
       } catch (err) {
         console.error(err);
