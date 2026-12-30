@@ -196,10 +196,9 @@
       line-height: 1.15;
     }
 
-    /* 輸入與下拉欄位 */
+    /* 輸入欄位 */
     input[type="text"],
-    input[type="number"],
-    select.form-select {
+    input[type="number"] {
       font-family: inherit;
       font-size: inherit;
       background: transparent;
@@ -210,14 +209,8 @@
       padding: 0 2px;
     }
 
-    select.form-select {
-      width: 100%;
-      cursor: pointer;
-    }
-
     input[type="text"]:focus,
-    input[type="number"]:focus,
-    select.form-select:focus {
+    input[type="number"]:focus {
       background: rgba(255, 255, 255, 0.75);
       border-bottom-color: #2563eb;
     }
@@ -437,11 +430,8 @@
       }
 
       input[type="text"],
-      input[type="number"],
-      select.form-select {
+      input[type="number"] {
         border-bottom-color: transparent;
-        appearance: none;
-        -webkit-appearance: none;
       }
 
       .cut-line {
@@ -567,15 +557,9 @@
             <!-- 第一列：班級 / 學號 / 姓名 / 登記日期 -->
             <tr>
               <td class="label-center">班<br>級</td>
-              <td>
-                <select class="form-select" data-field="className">
-                  <option value="">請選擇班級</option>
-                </select>
-              </td>
+              <td><input type="text" class="w-full" data-field="className" placeholder="自動帶出"></td>
               <td class="label-center">學<br>號</td>
-              <td>
-                <input type="text" class="w-full" data-field="studentId" placeholder="輸入學號" autocomplete="off">
-              </td>
+              <td><input type="text" class="w-full" data-field="studentId" placeholder="輸入學號" autocomplete="off"></td>
               <td class="label-center">姓<br>名</td>
               <td><input type="text" class="w-full" data-field="studentName" placeholder="自動帶出"></td>
               <td class="label-center">登<br>記<br>日<br>期</td>
@@ -695,24 +679,8 @@
     const container = document.getElementById("sheetsContainer");
     container.innerHTML = copies.map(buildSlipHTML).join("");
 
-    // 更新班級下拉選單
-    function rebuildClassSelects() {
-      const classes = [...new Set(roster.map(s => String(s.className || "").trim()).filter(Boolean))];
-      if (state.className && !classes.includes(state.className)) {
-        classes.unshift(state.className);
-      }
-
-      document.querySelectorAll('select[data-field="className"]').forEach((sel) => {
-        sel.innerHTML =
-          `<option value="">請選擇班級</option>` +
-          classes.map(c => `<option value="${c}">${c}</option>`).join("");
-        sel.value = state.className || "";
-      });
-    }
-
     // 將狀態同步到所有聯的欄位
     function syncAllInputs() {
-      rebuildClassSelects();
       document.querySelectorAll("[data-field]").forEach((el) => {
         const key = el.dataset.field;
         if (el.type === "checkbox") {
@@ -723,19 +691,15 @@
       });
     }
 
-    // 依輸入的學號（優先比對已選班級）自動帶出學生與導師資料
+    // 依輸入的學號自動帶出班級、姓名、導師、科別
     function tryAutoFillByStudentId() {
       if (!roster.length) return;
       const targetId = String(state.studentId || "").trim();
       if (!targetId) return;
-      const targetClass = String(state.className || "").trim();
 
-      const match =
-        roster.find(s => String(s.studentId).trim() === targetId && (!targetClass || String(s.className).trim() === targetClass)) ||
-        roster.find(s => String(s.studentId).trim() === targetId);
-
+      const match = roster.find(s => String(s.studentId || "").trim() === targetId);
       if (match) {
-        state.className = match.className || state.className;
+        state.className = match.className || "";
         state.studentName = match.studentName || "";
         state.teacher = match.teacher || "";
         state.subject = match.subject || "";
@@ -746,7 +710,7 @@
     // 監聽文字輸入，即時同步三聯
     container.addEventListener("input", (e) => {
       const target = e.target;
-      if (!target.dataset.field || target.tagName === "SELECT") return;
+      if (!target.dataset.field) return;
       const key = target.dataset.field;
       state[key] = target.type === "checkbox" ? target.checked : target.value;
 
@@ -764,7 +728,7 @@
       }
     });
 
-    // 監聽下拉選單與勾選框
+    // 監聽勾選框與變更事件
     container.addEventListener("change", (e) => {
       const target = e.target;
       const key = target.dataset.field;
@@ -775,23 +739,8 @@
         document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
           el.checked = state[key];
         });
-        return;
-      }
-
-      state[key] = target.value;
-
-      if (key === "className") {
-        // 切換班級時，如果已有學號則重新比對該班；否則清掉上一次自動帶出的導師/科別
-        if (state.studentId) {
-          tryAutoFillByStudentId();
-        }
-        syncAllInputs();
       } else if (key === "studentId") {
         tryAutoFillByStudentId();
-      } else {
-        document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
-          if (el !== target) el.value = state[key];
-        });
       }
     });
 
@@ -817,7 +766,9 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         roster = Array.isArray(data) ? data : [];
-        rebuildClassSelects();
+        if (state.studentId) {
+          tryAutoFillByStudentId();
+        }
         showToast(`已載入 ${roster.length} 筆名單`);
       } catch (err) {
         console.error(err);
