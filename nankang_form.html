@@ -100,20 +100,20 @@
 
     /* 主容器 */
     .sheets-container {
-      max-width: 960px;
-      margin: 20px auto;
-      padding: 0 12px 40px;
+      max-width: 900px;
+      margin: 16px auto;
+      padding: 0 12px 32px;
       display: flex;
       flex-direction: column;
-      gap: 24px;
+      gap: 14px;
     }
 
-    /* 單聯樣式 */
+    /* 單聯樣式（螢幕預覽） */
     .slip {
       background: #fff;
-      padding: 18px 22px 14px;
+      padding: 10px 16px 8px;
       border: 2px solid var(--border-color);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
       page-break-inside: avoid;
       break-inside: avoid;
     }
@@ -138,32 +138,31 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      margin-bottom: 6px;
-      font-size: 16px;
+      margin-bottom: 2px;
+      font-size: 13px;
     }
 
     .top-left {
       display: flex;
       align-items: baseline;
-      gap: 4px;
+      gap: 2px;
     }
 
     .top-serial {
       font-family: "Courier New", monospace;
-      font-size: 20px;
+      font-size: 17px;
       font-weight: bold;
       color: #c53030;
       display: flex;
       align-items: center;
-      gap: 4px;
     }
 
     .slip-title {
       text-align: center;
-      font-size: 26px;
+      font-size: 20px;
       font-weight: bold;
       letter-spacing: 3px;
-      margin: 4px 0 8px;
+      margin: 2px 0 4px;
     }
 
     /* 表格本體 */
@@ -171,13 +170,13 @@
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
-      font-size: 16px;
+      font-size: 13px;
     }
 
     table.form-table th,
     table.form-table td {
-      border: 1.5px solid #222;
-      padding: 6px 8px;
+      border: 1.2px solid #222;
+      padding: 3px 6px;
       vertical-align: middle;
     }
 
@@ -185,15 +184,16 @@
       writing-mode: vertical-rl;
       text-orientation: upright;
       text-align: center;
-      letter-spacing: 4px;
+      letter-spacing: 2px;
       font-weight: bold;
       margin: 0 auto;
+      line-height: 1.1;
     }
 
     .label-center {
       text-align: center;
       font-weight: bold;
-      line-height: 1.3;
+      line-height: 1.15;
     }
 
     /* 輸入欄位 */
@@ -206,7 +206,7 @@
       border-bottom: 1px dashed rgba(0, 0, 0, 0.35);
       color: #111;
       outline: none;
-      padding: 1px 4px;
+      padding: 0 3px;
     }
 
     input[type="text"]:focus,
@@ -216,16 +216,16 @@
     }
 
     .w-full { width: 100%; }
-    .w-xs { width: 42px; text-align: center; }
-    .w-sm { width: 65px; text-align: center; }
-    .w-md { width: 110px; }
-    .w-lg { width: 160px; }
+    .w-xs { width: 32px; text-align: center; }
+    .w-sm { width: 55px; text-align: center; }
+    .w-md { width: 90px; }
+    .w-lg { width: 145px; }
 
     .serial-input {
-      width: 90px;
+      width: 82px;
       text-align: right;
       font-family: "Courier New", monospace;
-      font-size: 20px;
+      font-size: 17px;
       font-weight: bold;
       color: #c53030 !important;
       border-bottom: none !important;
@@ -235,34 +235,35 @@
     .reason-grid {
       display: grid;
       grid-template-columns: 1.15fr 1fr;
-      gap: 6px 12px;
-      padding: 4px 2px;
+      gap: 3px 10px;
+      padding: 2px 0;
     }
 
     .check-item {
       display: flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       cursor: pointer;
     }
 
     .check-item input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
+      width: 13px;
+      height: 13px;
       cursor: pointer;
       accent-color: #111;
       flex-shrink: 0;
+      margin: 0;
     }
 
     /* 備註區 */
     .notes-cell {
-      font-size: 14px;
-      line-height: 1.55;
-      padding: 8px 12px !important;
+      font-size: 11px;
+      line-height: 1.32;
+      padding: 4px 8px !important;
     }
 
     .notes-cell ol {
-      margin: 4px 0 0 20px;
+      margin: 2px 0 0 18px;
       padding: 0;
     }
 
@@ -271,14 +272,14 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 8px;
-      font-size: 13px;
+      margin-top: 4px;
+      font-size: 11px;
       padding: 0 2px;
     }
 
     .footer-item {
-      padding: 2px 6px;
-      border-radius: 3px;
+      padding: 1px 4px;
+      border-radius: 2px;
     }
 
     .slip.copy-1 .footer-item.f1,
@@ -286,6 +287,11 @@
     .slip.copy-3 .footer-item.f3 {
       font-weight: bold;
       text-decoration: underline;
+    }
+
+    /* 裁切分隔線（僅列印顯示） */
+    .cut-line {
+      display: none;
     }
 
     /* 檢視篩選 */
@@ -353,11 +359,11 @@
       gap: 8px;
     }
 
-    /* 列印樣式 */
+    /* A4 單頁三聯列印樣式 */
     @media print {
       @page {
         size: A4 portrait;
-        margin: 8mm;
+        margin: 5mm 7mm;
       }
 
       body {
@@ -376,19 +382,64 @@
         max-width: 100%;
         margin: 0;
         padding: 0;
-        gap: 10px;
+        gap: 0;
       }
 
       .slip {
         box-shadow: none;
-        padding: 12px 16px 10px;
+        padding: 6px 10px 5px;
+        border-width: 1.5px;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
+      }
+
+      .slip-top {
+        font-size: 11.5px;
+        margin-bottom: 1px;
+      }
+
+      .slip-title {
+        font-size: 17px;
+        margin: 1px 0 3px;
+        letter-spacing: 2px;
+      }
+
+      table.form-table {
+        font-size: 11.5px;
+      }
+
+      table.form-table th,
+      table.form-table td {
+        padding: 2px 5px;
+      }
+
+      .reason-grid {
+        gap: 2px 8px;
+        padding: 1px 0;
+      }
+
+      .notes-cell {
+        font-size: 9.8px;
+        line-height: 1.25;
+        padding: 3px 6px !important;
+      }
+
+      .slip-footer {
+        font-size: 9.8px;
+        margin-top: 3px;
       }
 
       input[type="text"],
       input[type="number"] {
         border-bottom-color: transparent;
+      }
+
+      /* 列印時的虛線裁切線 */
+      .cut-line {
+        display: block;
+        border-top: 1px dashed #9ca3af;
+        margin: 4mm 0;
+        position: relative;
       }
     }
   </style>
@@ -398,7 +449,7 @@
   <!-- 工具列 -->
   <div class="toolbar">
     <div class="toolbar-group">
-      <span class="toolbar-title">南港高工生活輔導通知單</span>
+      <span class="toolbar-title">南港高工生活輔導通知單（A4 三聯同頁）</span>
       <button class="btn active" data-view="all">全部三聯</button>
       <button class="btn" data-view="1">第一聯（紅）</button>
       <button class="btn" data-view="2">第二聯（黃）</button>
@@ -468,7 +519,8 @@
       { id: 3, cls: "copy-3", label: "第三聯" }
     ];
 
-    function buildSlipHTML(copy) {
+    function buildSlipHTML(copy, idx) {
+      const cutLine = idx < copies.length - 1 ? `<div class="cut-line" data-cut="${copy.id}"></div>` : "";
       return `
         <section class="slip ${copy.cls}" data-copy="${copy.id}">
           <div class="slip-top">
@@ -488,14 +540,14 @@
 
           <table class="form-table">
             <colgroup>
-              <col style="width: 7%;">
-              <col style="width: 14%;">
-              <col style="width: 7%;">
+              <col style="width: 6.5%;">
+              <col style="width: 14.5%;">
+              <col style="width: 6.5%;">
               <col style="width: 16%;">
-              <col style="width: 7%;">
+              <col style="width: 6.5%;">
               <col style="width: 16%;">
-              <col style="width: 8%;">
-              <col style="width: 25%;">
+              <col style="width: 7.5%;">
+              <col style="width: 26.5%;">
             </colgroup>
 
             <!-- 第一列：班級 / 學號 / 姓名 / 登記日期 -->
@@ -542,7 +594,7 @@
                   <label class="check-item">
                     <input type="checkbox" data-field="reasonClassRule">
                     <span>違反班規（</span>
-                    <input type="text" style="width: 75px;" data-field="reasonClassRuleText">
+                    <input type="text" style="width: 60px;" data-field="reasonClassRuleText">
                     <span>）</span>
                   </label>
                   <label class="check-item">
@@ -570,15 +622,15 @@
               <td class="label-center" rowspan="2">
                 <div class="label-vertical">完成生活輔導</div>
               </td>
-              <td colspan="4" style="padding: 8px 10px;">
+              <td colspan="4" style="padding: 4px 6px;">
                 實施日期：
                 <input type="text" class="w-xs" data-field="doneYear"> 年
                 <input type="text" class="w-xs" data-field="doneMonth"> 月
                 <input type="text" class="w-xs" data-field="doneDay"> 日
               </td>
               <td class="label-center" rowspan="2">核定</td>
-              <td colspan="2" style="padding: 6px 10px;">
-                <label class="check-item" style="margin-bottom: 4px;">
+              <td colspan="2" style="padding: 3px 6px;">
+                <label class="check-item" style="margin-bottom: 2px;">
                   <input type="checkbox" data-field="approveDone">
                   <span>完成核銷違規登記</span>
                 </label>
@@ -589,11 +641,11 @@
               </td>
             </tr>
             <tr>
-              <td colspan="4" style="padding: 8px 10px;">
+              <td colspan="4" style="padding: 4px 6px;">
                 督導師長簽章：<input type="text" class="w-lg" data-field="supervisorSign">
               </td>
-              <td colspan="2" style="padding: 8px 10px;">
-                輔導教官簽章：<input type="text" style="width: 115px;" data-field="officerSign">
+              <td colspan="2" style="padding: 4px 6px;">
+                輔導教官簽章：<input type="text" style="width: 100px;" data-field="officerSign">
               </td>
             </tr>
 
@@ -616,6 +668,7 @@
             <span class="footer-item f3">第三聯：輔導教官存查（白）</span>
           </div>
         </section>
+        ${cutLine}
       `;
     }
 
@@ -683,6 +736,13 @@
             slip.classList.remove("hidden");
           } else {
             slip.classList.add("hidden");
+          }
+        });
+        document.querySelectorAll(".cut-line").forEach((line) => {
+          if (view === "all") {
+            line.classList.remove("hidden");
+          } else {
+            line.classList.add("hidden");
           }
         });
       });
