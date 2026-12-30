@@ -492,7 +492,7 @@
 
   <script>
     // 請替換為您的 Google Apps Script 網頁應用程式部署網址（結尾為 /exec）
-    const SHEET_API_URL = "https://script.google.com/a/macros/gm.nkhs.tp.edu.tw/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
+    const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
 
     const defaultState = {
       serial: "007760",
@@ -574,9 +574,7 @@
               </td>
               <td class="label-center">學<br>號</td>
               <td>
-                <select class="form-select" data-field="studentId">
-                  <option value="">請選擇學號</option>
-                </select>
+                <input type="text" class="w-full" data-field="studentId" placeholder="輸入學號" autocomplete="off">
               </td>
               <td class="label-center">姓<br>名</td>
               <td><input type="text" class="w-full" data-field="studentName" placeholder="自動帶出"></td>
@@ -697,8 +695,8 @@
     const container = document.getElementById("sheetsContainer");
     container.innerHTML = copies.map(buildSlipHTML).join("");
 
-    // 更新所有班級與學號下拉選單
-    function rebuildRosterSelects() {
+    // 更新班級下拉選單
+    function rebuildClassSelects() {
       const classes = [...new Set(roster.map(s => String(s.className || "").trim()).filter(Boolean))];
       if (state.className && !classes.includes(state.className)) {
         classes.unshift(state.className);
@@ -710,28 +708,11 @@
           classes.map(c => `<option value="${c}">${c}</option>`).join("");
         sel.value = state.className || "";
       });
-
-      const filteredStudents = state.className
-        ? roster.filter(s => String(s.className || "").trim() === state.className)
-        : roster;
-
-      document.querySelectorAll('select[data-field="studentId"]').forEach((sel) => {
-        const options = filteredStudents.map(s => {
-          const id = String(s.studentId || "").trim();
-          const name = String(s.studentName || "").trim();
-          return `<option value="${id}">${id}${name ? ` - ${name}` : ""}</option>`;
-        });
-        if (state.studentId && !filteredStudents.some(s => String(s.studentId).trim() === state.studentId)) {
-          options.unshift(`<option value="${state.studentId}">${state.studentId}</option>`);
-        }
-        sel.innerHTML = `<option value="">請選擇學號</option>` + options.join("");
-        sel.value = state.studentId || "";
-      });
     }
 
     // 將狀態同步到所有聯的欄位
     function syncAllInputs() {
-      rebuildRosterSelects();
+      rebuildClassSelects();
       document.querySelectorAll("[data-field]").forEach((el) => {
         const key = el.dataset.field;
         if (el.type === "checkbox") {
@@ -742,10 +723,11 @@
       });
     }
 
-    // 依班級與學號帶出學生與導師資料
-    function applyStudentMatch() {
-      if (!roster.length || !state.studentId) return;
-      const targetId = String(state.studentId).trim();
+    // 依輸入的學號（優先比對已選班級）自動帶出學生與導師資料
+    function tryAutoFillByStudentId() {
+      if (!roster.length) return;
+      const targetId = String(state.studentId || "").trim();
+      if (!targetId) return;
       const targetClass = String(state.className || "").trim();
 
       const match =
@@ -754,7 +736,6 @@
 
       if (match) {
         state.className = match.className || state.className;
-        state.studentId = match.studentId || state.studentId;
         state.studentName = match.studentName || "";
         state.teacher = match.teacher || "";
         state.subject = match.subject || "";
@@ -762,7 +743,7 @@
       }
     }
 
-    // 監聽輸入與勾選，即時同步三聯
+    // 監聽文字輸入，即時同步三聯
     container.addEventListener("input", (e) => {
       const target = e.target;
       if (!target.dataset.field || target.tagName === "SELECT") return;
@@ -777,8 +758,13 @@
           el.value = state[key];
         }
       });
+
+      if (key === "studentId") {
+        tryAutoFillByStudentId();
+      }
     });
 
+    // 監聽下拉選單與勾選框
     container.addEventListener("change", (e) => {
       const target = e.target;
       const key = target.dataset.field;
@@ -795,27 +781,13 @@
       state[key] = target.value;
 
       if (key === "className") {
-        // 切換班級時若目前學號不屬於該班，先清空學號與帶出欄位
-        const belongs = roster.some(
-          s => String(s.className).trim() === state.className &&
-               String(s.studentId).trim() === state.studentId
-        );
-        if (!belongs) {
-          state.studentId = "";
-          state.studentName = "";
-          state.teacher = "";
-          state.subject = "";
+        // 切換班級時，如果已有學號則重新比對該班；否則清掉上一次自動帶出的導師/科別
+        if (state.studentId) {
+          tryAutoFillByStudentId();
         }
         syncAllInputs();
       } else if (key === "studentId") {
-        if (!state.studentId) {
-          state.studentName = "";
-          state.teacher = "";
-          state.subject = "";
-          syncAllInputs();
-        } else {
-          applyStudentMatch();
-        }
+        tryAutoFillByStudentId();
       } else {
         document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
           if (el !== target) el.value = state[key];
@@ -845,7 +817,7 @@
         if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
         roster = Array.isArray(data) ? data : [];
-        rebuildRosterSelects();
+        rebuildClassSelects();
         showToast(`已載入 ${roster.length} 筆名單`);
       } catch (err) {
         console.error(err);
