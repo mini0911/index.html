@@ -481,7 +481,6 @@
   </div>
 
   <script>
-    // 請替換為您的 Google Apps Script 網頁應用程式部署網址（結尾為 /exec）
     const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
 
     const defaultState = {
@@ -523,6 +522,10 @@
       { id: 3, cls: "copy-3", label: "第三聯" }
     ];
 
+    function shouldSyncToCopy(copyId, fieldKey) {
+      return !(copyId === 3 && (fieldKey === "teacher" || fieldKey === "subject"));
+    }
+
     function buildSlipHTML(copy, idx) {
       const cutLine = idx < copies.length - 1 ? `<div class="cut-line" data-cut="${copy.id}"></div>` : "";
       return `
@@ -530,9 +533,9 @@
           <div class="slip-top">
             <div class="top-left">
               <span>敬會</span>
-              <input type="text" class="w-md" data-field="teacher" placeholder="導師姓名">
+              <input type="text" class="w-md" data-field="teacher" placeholder="${copy.id === 3 ? "免填" : "導師姓名"}">
               <span>老師（</span>
-              <input type="text" class="w-sm" data-field="subject" placeholder="科別">
+              <input type="text" class="w-sm" data-field="subject" placeholder="${copy.id === 3 ? "免填" : "科別"}">
               <span>科）</span>
             </div>
             <div class="top-serial">
@@ -679,15 +682,19 @@
     const container = document.getElementById("sheetsContainer");
     container.innerHTML = copies.map(buildSlipHTML).join("");
 
-    // 將狀態同步到所有聯的欄位
+    // 將狀態同步到各聯欄位（第三聯不帶入老師與科別）
     function syncAllInputs() {
-      document.querySelectorAll("[data-field]").forEach((el) => {
-        const key = el.dataset.field;
-        if (el.type === "checkbox") {
-          el.checked = Boolean(state[key]);
-        } else if (el !== document.activeElement) {
-          el.value = state[key] ?? "";
-        }
+      document.querySelectorAll(".slip").forEach((slip) => {
+        const copyId = Number(slip.dataset.copy);
+        slip.querySelectorAll("[data-field]").forEach((el) => {
+          const key = el.dataset.field;
+          if (!shouldSyncToCopy(copyId, key)) return;
+          if (el.type === "checkbox") {
+            el.checked = Boolean(state[key]);
+          } else if (el !== document.activeElement) {
+            el.value = state[key] ?? "";
+          }
+        });
       });
     }
 
@@ -707,20 +714,33 @@
       }
     }
 
-    // 監聽文字輸入，即時同步三聯
+    // 監聽文字輸入，即時同步三聯（第三聯的老師/科別不覆蓋第一、二聯）
     container.addEventListener("input", (e) => {
       const target = e.target;
       if (!target.dataset.field) return;
       const key = target.dataset.field;
-      state[key] = target.type === "checkbox" ? target.checked : target.value;
+      const sourceSlip = target.closest(".slip");
+      const sourceCopyId = sourceSlip ? Number(sourceSlip.dataset.copy) : 0;
 
-      document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
-        if (el === target) return;
-        if (el.type === "checkbox") {
-          el.checked = state[key];
-        } else {
-          el.value = state[key];
-        }
+      if (target.type === "checkbox") {
+        state[key] = target.checked;
+      } else if (sourceCopyId === 3 && (key === "teacher" || key === "subject")) {
+        return;
+      } else {
+        state[key] = target.value;
+      }
+
+      document.querySelectorAll(".slip").forEach((slip) => {
+        const copyId = Number(slip.dataset.copy);
+        if (!shouldSyncToCopy(copyId, key)) return;
+        slip.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
+          if (el === target) return;
+          if (el.type === "checkbox") {
+            el.checked = state[key];
+          } else {
+            el.value = state[key];
+          }
+        });
       });
 
       if (key === "studentId") {
@@ -736,8 +756,12 @@
 
       if (target.type === "checkbox") {
         state[key] = target.checked;
-        document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
-          el.checked = state[key];
+        document.querySelectorAll(".slip").forEach((slip) => {
+          const copyId = Number(slip.dataset.copy);
+          if (!shouldSyncToCopy(copyId, key)) return;
+          slip.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
+            el.checked = state[key];
+          });
         });
       } else if (key === "studentId") {
         tryAutoFillByStudentId();
@@ -823,6 +847,9 @@
     document.getElementById("btnConfirmClear").addEventListener("click", () => {
       const keepSerial = state.serial;
       state = { ...defaultState, serial: keepSerial };
+      document.querySelectorAll('.slip[data-copy="3"] [data-field="teacher"], .slip[data-copy="3"] [data-field="subject"]').forEach((el) => {
+        el.value = "";
+      });
       syncAllInputs();
       clearModal.classList.add("hidden");
       showToast("表單內容已清空");
