@@ -277,26 +277,27 @@
       padding: 0;
     }
 
-    /* 底部三聯說明 */
+    /* 底部單聯說明 */
     .slip-footer {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
       margin-top: 4px;
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: bold;
       padding: 0 2px;
     }
 
-    .footer-item {
-      padding: 1px 4px;
-      border-radius: 2px;
+    .slip.copy-1 .slip-footer {
+      color: #991b1b;
     }
 
-    .slip.copy-1 .footer-item.f1,
-    .slip.copy-2 .footer-item.f2,
-    .slip.copy-3 .footer-item.f3 {
-      font-weight: bold;
-      text-decoration: underline;
+    .slip.copy-2 .slip-footer {
+      color: #92400e;
+    }
+
+    .slip.copy-3 .slip-footer {
+      color: #1f2937;
     }
 
     /* 裁切分隔線（僅列印顯示） */
@@ -471,7 +472,7 @@
       }
 
       .slip-footer {
-        font-size: 9.8px;
+        font-size: 10px;
         margin-top: 3px;
       }
 
@@ -588,9 +589,9 @@
     let currentView = "all";
 
     const copies = [
-      { id: 1, cls: "copy-1", label: "第一聯" },
-      { id: 2, cls: "copy-2", label: "第二聯" },
-      { id: 3, cls: "copy-3", label: "第三聯" }
+      { id: 1, cls: "copy-1", label: "第一聯", footerText: "第一聯：學生攜回生活輔導後交輔導教官核銷（紅）" },
+      { id: 2, cls: "copy-2", label: "第二聯", footerText: "第二聯：導師存查（黃）" },
+      { id: 3, cls: "copy-3", label: "第三聯", footerText: "第三聯：輔導教官存查（白）" }
     ];
 
     function shouldSyncToCopy(copyId, fieldKey) {
@@ -746,11 +747,7 @@
             </tr>
           </table>
 
-          <div class="slip-footer">
-            <span class="footer-item f1">第一聯：學生攜回生活輔導後交輔導教官核銷（紅）</span>
-            <span class="footer-item f2">第二聯：導師存查（黃）</span>
-            <span class="footer-item f3">第三聯：輔導教官存查（白）</span>
-          </div>
+          <div class="slip-footer">${copy.footerText}</div>
         </section>
         ${cutLine}
       `;
