@@ -1,21 +1,1040 @@
-function buildTopLeftHTML(copyId) {
-  if (copyId === 3) {
-    return `
-      <div class="top-left">
-        <span>敬會</span>
-        <input type="text" class="w-md" data-field="officerSign" placeholder="校安人員">
-        <span>校安</span>
-      </div>
-    `;
-  }
-  const isTeacherCopy = copyId === 2;
-  return `
-    <div class="top-left">
-      <span>敬會</span>
-      <input type="text" class="w-md" data-field="teacher" placeholder="${isTeacherCopy ? "老師姓名" : "免填"}">
-      <span>老師（</span>
-      <input type="text" class="w-sm" data-field="subject" placeholder="${isTeacherCopy ? "科別" : "免填"}">
-      <span>科）</span>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>臺北市立南港高工學生生活輔導通知單（線上三聯單）</title>
+  <style>
+    :root {
+      --bg-app: #f3f4f6;
+      --toolbar-bg: #1f2937;
+      --toolbar-text: #ffffff;
+      --border-color: #222;
+      --paper-red: #fde8e8;
+      --paper-red-border: #c53030;
+      --paper-yellow: #fef9c3;
+      --paper-yellow-border: #b45309;
+      --paper-white: #ffffff;
+      --paper-white-border: #374151;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
+      background-color: var(--bg-app);
+      color: #111;
+    }
+
+    /* 工具列 */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background-color: var(--toolbar-bg);
+      color: var(--toolbar-text);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .toolbar-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-right: 8px;
+    }
+
+    .btn {
+      border: 1px solid #4b5563;
+      background: #374151;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn:hover {
+      background: #4b5563;
+    }
+
+    .btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+    }
+
+    .btn-primary {
+      background: #059669;
+      border-color: #10b981;
+    }
+
+    .btn-primary:hover {
+      background: #047857;
+    }
+
+    .btn-accent {
+      background: #d97706;
+      border-color: #f59e0b;
+    }
+
+    .btn-accent:hover {
+      background: #b45309;
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      border-color: #ef4444;
+    }
+
+    .btn-danger:hover {
+      background: #b91c1c;
+    }
+
+    /* 主容器 */
+    .sheets-container {
+      max-width: 900px;
+      margin: 16px auto;
+      padding: 0 12px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .record-group {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+
+    .record-badge {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #e5e7eb;
+      color: #111827;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 單聯樣式（螢幕預覽） */
+    .slip {
+      background: #fff;
+      padding: 10px 16px 8px;
+      border: 2px solid var(--border-color);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .slip.copy-1 {
+      background-color: var(--paper-red);
+      border-color: var(--paper-red-border);
+    }
+
+    .slip.copy-2 {
+      background-color: var(--paper-yellow);
+      border-color: var(--paper-yellow-border);
+    }
+
+    .slip.copy-3 {
+      background-color: var(--paper-white);
+      border-color: var(--paper-white-border);
+    }
+
+    /* 頂部標題區 */
+    .slip-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 2px;
+      font-size: 13px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: baseline;
+      gap: 2px;
+    }
+
+    .slip-title {
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      margin: 2px 0 4px;
+    }
+
+    /* 表格本體 */
+    table.form-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 13px;
+    }
+
+    table.form-table th,
+    table.form-table td {
+      border: 1.2px solid #222;
+      padding: 3px 6px;
+      vertical-align: middle;
+    }
+
+    .label-vertical {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      text-align: center;
+      letter-spacing: 2px;
+      font-weight: bold;
+      margin: 0 auto;
+      line-height: 1.1;
+    }
+
+    .label-center {
+      text-align: center;
+      font-weight: bold;
+      line-height: 1.15;
+    }
+
+    /* 輸入欄位 */
+    input[type="text"],
+    input[type="number"] {
+      font-family: inherit;
+      font-size: inherit;
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed rgba(0, 0, 0, 0.35);
+      color: #111;
+      outline: none;
+      padding: 0 2px;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      background: rgba(255, 255, 255, 0.75);
+      border-bottom-color: #2563eb;
+    }
+
+    .w-full { width: 100%; }
+    .w-xs { width: 32px; text-align: center; }
+    .w-sm { width: 55px; text-align: center; }
+    .w-md { width: 90px; }
+    .w-lg { width: 145px; }
+
+    /* 違規事由核取方塊 */
+    .reason-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 3px 10px;
+      padding: 2px 0;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 13px;
+      height: 13px;
+      cursor: pointer;
+      accent-color: #111;
+      flex-shrink: 0;
+      margin: 0;
+    }
+
+    /* 備註區 */
+    .notes-cell {
+      font-size: 11px;
+      line-height: 1.32;
+      padding: 4px 8px !important;
+    }
+
+    .notes-cell ol {
+      margin: 2px 0 0 18px;
+      padding: 0;
+    }
+
+    /* 底部單聯說明 */
+    .slip-footer {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      margin-top: 4px;
+      font-size: 11.5px;
+      font-weight: bold;
+      padding: 0 2px;
+    }
+
+    .slip.copy-1 .slip-footer {
+      color: #991b1b;
+    }
+
+    .slip.copy-2 .slip-footer {
+      color: #92400e;
+    }
+
+    .slip.copy-3 .slip-footer {
+      color: #1f2937;
+    }
+
+    /* 裁切分隔線（僅列印顯示） */
+    .cut-line {
+      display: none;
+    }
+
+    /* 檢視篩選 */
+    .hidden {
+      display: none !important;
+    }
+
+    /* Toast 提示 */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #111827;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-family: system-ui, sans-serif;
+      font-size: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 200;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* 彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+    }
+
+    .modal-box {
+      background: #fff;
+      padding: 20px 24px;
+      border-radius: 10px;
+      width: 92%;
+      max-width: 380px;
+      font-family: system-ui, sans-serif;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-box.wide {
+      max-width: 520px;
+    }
+
+    .modal-box h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .modal-box p {
+      margin: 0 0 12px;
+      color: #4b5563;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .batch-textarea {
+      width: 100%;
+      min-height: 210px;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.6;
+      resize: vertical;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .batch-textarea:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* A4 單頁三聯列印樣式 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 5mm 7mm;
+      }
+
+      body {
+        background: #fff;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .toolbar,
+      .record-badge,
+      .toast,
+      .modal-backdrop {
+        display: none !important;
+      }
+
+      .sheets-container {
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+        gap: 0;
+      }
+
+      .record-group {
+        gap: 0;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      .record-group:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .slip {
+        box-shadow: none;
+        padding: 6px 10px 5px;
+        border-width: 1.5px;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .slip-top {
+        font-size: 11.5px;
+        margin-bottom: 1px;
+      }
+
+      .slip-title {
+        font-size: 17px;
+        margin: 1px 0 3px;
+        letter-spacing: 2px;
+      }
+
+      table.form-table {
+        font-size: 11.5px;
+      }
+
+      table.form-table th,
+      table.form-table td {
+        padding: 2px 5px;
+      }
+
+      .reason-grid {
+        gap: 2px 8px;
+        padding: 1px 0;
+      }
+
+      .notes-cell {
+        font-size: 9.8px;
+        line-height: 1.25;
+        padding: 3px 6px !important;
+      }
+
+      .slip-footer {
+        font-size: 10px;
+        margin-top: 3px;
+      }
+
+      input[type="text"],
+      input[type="number"] {
+        border-bottom-color: transparent;
+      }
+
+      .cut-line {
+        display: block;
+        border-top: 1px dashed #9ca3af;
+        margin: 4mm 0;
+        position: relative;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 工具列 -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <span class="toolbar-title">南港高工生活輔導通知單（A4 三聯同頁）</span>
+      <button class="btn active" data-view="all">全部三聯</button>
+      <button class="btn" data-view="1">第一聯（紅）</button>
+      <button class="btn" data-view="2">第二聯（黃）</button>
+      <button class="btn" data-view="3">第三聯（白）</button>
     </div>
-  `;
-}
+    <div class="toolbar-group">
+      <button class="btn btn-accent" id="btnBatchOpen">批次開單</button>
+      <button class="btn" id="btnReloadRoster">重新載入名單</button>
+      <button class="btn btn-danger" id="btnClear">清空表單</button>
+      <button class="btn btn-primary" id="btnPrint">列印 / 另存 PDF</button>
+    </div>
+  </div>
+
+  <!-- 三聯單容器 -->
+  <div class="sheets-container" id="sheetsContainer"></div>
+
+  <!-- Toast 訊息 -->
+  <div class="toast" id="toast"></div>
+
+  <!-- 批次開單彈窗 -->
+  <div class="modal-backdrop hidden" id="batchModal">
+    <div class="modal-box wide">
+      <h3>批次開單</h3>
+      <p>
+        請輸入學號（每行一個，或用逗號／空白隔開）。<br>
+        產生後會自動帶出班級與姓名（第二聯帶入老師與科別；第三聯帶入校安人員）。
+      </p>
+      <textarea class="batch-textarea" id="batchInput" placeholder="1120345&#10;1120346&#10;1120347&#10;1120348"></textarea>
+      <div class="modal-actions">
+        <button class="btn" id="btnBatchCancel">取消</button>
+        <button class="btn btn-primary" id="btnBatchGenerate">產生三聯單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 清空確認視窗 -->
+  <div class="modal-backdrop hidden" id="clearModal">
+    <div class="modal-box">
+      <h3>確定清空表單？</h3>
+      <p>這將會清除所有已產生的三聯單內容，並回復為單份空白單（登記日期重設為當天）。</p>
+      <div class="modal-actions">
+        <button class="btn" id="btnCancelClear">取消</button>
+        <button class="btn btn-danger" id="btnConfirmClear">確定清空</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
+
+    function getTodayROCDate() {
+      const now = new Date();
+      return {
+        regYear: String(now.getFullYear() - 1911),
+        regMonth: String(now.getMonth() + 1),
+        regDay: String(now.getDate())
+      };
+    }
+
+    function createDefaultRecord() {
+      return {
+        teacher: "",
+        subject: "",
+        className: "",
+        studentId: "",
+        studentName: "",
+        ...getTodayROCDate(),
+        reasonHomework: false,
+        reasonUniform: false,
+        reasonCleaning: false,
+        reasonOrder: false,
+        reasonClassRule: false,
+        reasonClassRuleText: "",
+        reasonLate: false,
+        reasonOther: false,
+        reasonOtherText: "",
+        teacherSign: "",
+        studentSign: "",
+        doneYear: "",
+        doneMonth: "",
+        doneDay: "",
+        supervisorSign: "",
+        approveDone: false,
+        approveUndone: false,
+        officerSign: ""
+      };
+    }
+
+    let records = [createDefaultRecord()];
+    let roster = [];
+    let currentView = "all";
+
+    const copies = [
+      { id: 1, cls: "copy-1", label: "第一聯", footerText: "第一聯：學生攜回生活輔導後交輔導教官核銷（紅）" },
+      { id: 2, cls: "copy-2", label: "第二聯", footerText: "第二聯：導師存查（黃）" },
+      { id: 3, cls: "copy-3", label: "第三聯", footerText: "第三聯：輔導教官存查（白）" }
+    ];
+
+    function shouldSyncToCopy(copyId, fieldKey) {
+      if (fieldKey === "teacher" || fieldKey === "subject") return copyId === 2;
+      if (fieldKey === "officerSign") return copyId === 3;
+      return true;
+    }
+
+    function escapeAttr(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function getOfficerFromRosterItem(item) {
+      return String(
+        item.officerSign ??
+        item.officer ??
+        item.校安人員 ??
+        item.輔導教官 ??
+        ""
+      ).trim();
+    }
+
+    function buildTopLeftHTML(copyId) {
+      if (copyId === 3) {
+        return `
+          <div class="top-left">
+            <span>敬會</span>
+            <input type="text" class="w-md" data-field="officerSign" placeholder="校安人員">
+            <span>校安</span>
+          </div>
+        `;
+      }
+      const isTeacherCopy = copyId === 2;
+      return `
+        <div class="top-left">
+          <span>敬會</span>
+          <input type="text" class="w-md" data-field="teacher" placeholder="${isTeacherCopy ? "老師姓名" : "免填"}">
+          <span>老師（</span>
+          <input type="text" class="w-sm" data-field="subject" placeholder="${isTeacherCopy ? "科別" : "免填"}">
+          <span>科）</span>
+        </div>
+      `;
+    }
+
+    function buildSlipHTML(copy, idx, recordIndex) {
+      const cutLine = idx < copies.length - 1 ? `<div class="cut-line" data-cut="${copy.id}"></div>` : "";
+      return `
+        <section class="slip ${copy.cls} ${currentView !== "all" && String(copy.id) !== currentView ? "hidden" : ""}" data-copy="${copy.id}">
+          <div class="slip-top">
+            ${buildTopLeftHTML(copy.id)}
+          </div>
+
+          <div class="slip-title">臺北市立南港高工學生生活輔導通知單</div>
+
+          <table class="form-table">
+            <colgroup>
+              <col style="width: 6.5%;">
+              <col style="width: 14.5%;">
+              <col style="width: 6.5%;">
+              <col style="width: 16%;">
+              <col style="width: 6.5%;">
+              <col style="width: 16%;">
+              <col style="width: 7.5%;">
+              <col style="width: 26.5%;">
+            </colgroup>
+
+            <!-- 第一列：班級 / 學號 / 姓名 / 登記日期 -->
+            <tr>
+              <td class="label-center">班<br>級</td>
+              <td><input type="text" class="w-full" data-field="className" placeholder="自動帶出"></td>
+              <td class="label-center">學<br>號</td>
+              <td><input type="text" class="w-full" data-field="studentId" placeholder="輸入學號" autocomplete="off"></td>
+              <td class="label-center">姓<br>名</td>
+              <td><input type="text" class="w-full" data-field="studentName" placeholder="自動帶出"></td>
+              <td class="label-center">登<br>記<br>日<br>期</td>
+              <td style="text-align: center;">
+                <input type="text" class="w-xs" data-field="regYear">年
+                <input type="text" class="w-xs" data-field="regMonth">月
+                <input type="text" class="w-xs" data-field="regDay">日
+              </td>
+            </tr>
+
+            <!-- 第二、三列：違規事由 / 師長簽章 / 學生簽名 -->
+            <tr>
+              <td class="label-center" rowspan="2">
+                <div class="label-vertical">違規事由</div>
+              </td>
+              <td colspan="5" rowspan="2">
+                <div class="reason-grid">
+                  <label class="check-item">
+                    <input type="checkbox" data-field="reasonHomework">
+                    <span>作業遲交／缺交</span>
+                  </label>
+                  <label class="check-item">
+                    <input type="checkbox" data-field="reasonUniform">
+                    <span>違反服儀規定</span>
+                  </label>
+
+                  <label class="check-item">
+                    <input type="checkbox" data-field="reasonCleaning">
+                    <span>打掃工作不力</span>
+                  </label>
+                  <label class="check-item">
+                    <input type="checkbox" data-field="reasonOrder">
+                    <span>不遵守上課秩序</span>
+                  </label>
+
+                  <label class="check-item">
+                    <input type="checkbox" data-field="reasonClassRule">
+                    <span>違反班規（</span>
+                    <input type="text" style="width: 60px;" data-field="reasonClassRuleText">
+                    <span>）</span>
+                  </label>
+                  <label class="check-item">
+                    <input type="checkbox" data-field="reasonLate">
+                    <span>遲到</span>
+                  </label>
+
+                  <label class="check-item" style="grid-column: span 2;">
+                    <input type="checkbox" data-field="reasonOther">
+                    <span>其他：</span>
+                    <input type="text" style="flex: 1;" data-field="reasonOtherText">
+                  </label>
+                </div>
+              </td>
+              <td class="label-center">師長<br>簽章</td>
+              <td><input type="text" class="w-full" data-field="teacherSign"></td>
+            </tr>
+            <tr>
+              <td class="label-center">學生<br>簽名</td>
+              <td><input type="text" class="w-full" data-field="studentSign"></td>
+            </tr>
+
+            <!-- 第四列：完成生活輔導 / 核定 -->
+            <tr>
+              <td class="label-center" rowspan="2">
+                <div class="label-vertical">完成生活輔導</div>
+              </td>
+              <td colspan="4" style="padding: 4px 6px;">
+                實施日期：
+                <input type="text" class="w-xs" data-field="doneYear"> 年
+                <input type="text" class="w-xs" data-field="doneMonth"> 月
+                <input type="text" class="w-xs" data-field="doneDay"> 日
+              </td>
+              <td class="label-center" rowspan="2">核定</td>
+              <td colspan="2" style="padding: 3px 6px;">
+                <label class="check-item" style="margin-bottom: 2px;">
+                  <input type="checkbox" data-field="approveDone">
+                  <span>完成核銷違規登記</span>
+                </label>
+                <label class="check-item">
+                  <input type="checkbox" data-field="approveUndone">
+                  <span>未完成核銷違規登記</span>
+                </label>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="4" style="padding: 4px 6px;">
+                督導師長簽章：<input type="text" class="w-lg" data-field="supervisorSign">
+              </td>
+              <td colspan="2" style="padding: 4px 6px;"></td>
+            </tr>
+
+            <!-- 第五列：備註 -->
+            <tr>
+              <td colspan="8" class="notes-cell">
+                <strong>備註：</strong>
+                <ol>
+                  <li>學生應於一週（含假日）內完成生活輔導，並將本通知單送交該班輔導教官核銷違規登記；逾時未完成核銷者，逕予警告乙次處分。</li>
+                  <li>學生持本通知單得向教官（或任課老師）申請實施勞動服務30分鐘，核算生活輔導乙次。</li>
+                  <li>生活輔導限於放學後時間實施，經督導師長同意後得於假日實施。</li>
+                </ol>
+              </td>
+            </tr>
+          </table>
+
+          <div class="slip-footer">${copy.footerText}</div>
+        </section>
+        ${cutLine}
+      `;
+    }
+
+    const container = document.getElementById("sheetsContainer");
+
+    function renderRecords() {
+      container.innerHTML = records.map((rec, recIdx) => {
+        const showBadge = records.length > 1;
+        const badgeHTML = showBadge
+          ? `<div class="record-badge">
+               <span>第 ${recIdx + 1} / ${records.length} 份（${escapeAttr(rec.className || "")} ${escapeAttr(rec.studentId || "未填學號")} ${escapeAttr(rec.studentName || "")}）</span>
+               <button class="btn btn-danger" style="padding: 3px 10px; font-size: 12px;" data-remove-record="${recIdx}">移除此份</button>
+             </div>`
+          : "";
+        const slipsHTML = copies.map((copy, idx) => buildSlipHTML(copy, idx, recIdx)).join("");
+        return `<div class="record-group" data-record-index="${recIdx}">${badgeHTML}${slipsHTML}</div>`;
+      }).join("");
+      syncAllInputs();
+    }
+
+    function syncRecordInputs(recIdx) {
+      const rec = records[recIdx];
+      const group = container.querySelector(`.record-group[data-record-index="${recIdx}"]`);
+      if (!rec || !group) return;
+
+      group.querySelectorAll(".slip").forEach((slip) => {
+        const copyId = Number(slip.dataset.copy);
+        slip.querySelectorAll("[data-field]").forEach((el) => {
+          const key = el.dataset.field;
+          if (!shouldSyncToCopy(copyId, key)) return;
+          if (el.type === "checkbox") {
+            el.checked = Boolean(rec[key]);
+          } else if (el !== document.activeElement) {
+            el.value = rec[key] ?? "";
+          }
+        });
+      });
+    }
+
+    function syncAllInputs() {
+      records.forEach((_, idx) => syncRecordInputs(idx));
+    }
+
+    function applyRosterToRecord(recIdx) {
+      const rec = records[recIdx];
+      if (!rec || !roster.length) return;
+      const targetId = String(rec.studentId || "").trim();
+      if (!targetId) return;
+
+      const match = roster.find(s => String(s.studentId || "").trim() === targetId);
+      if (match) {
+        rec.className = match.className || "";
+        rec.studentName = match.studentName || "";
+        rec.teacher = match.teacher || "";
+        rec.subject = match.subject || "";
+        rec.officerSign = getOfficerFromRosterItem(match) || rec.officerSign;
+        syncRecordInputs(recIdx);
+        if (records.length > 1) {
+          const badgeSpan = container.querySelector(`.record-group[data-record-index="${recIdx}"] .record-badge span`);
+          if (badgeSpan) {
+            badgeSpan.textContent = `第 ${recIdx + 1} / ${records.length} 份（${rec.className} ${rec.studentId} ${rec.studentName}）`;
+          }
+        }
+      }
+    }
+
+    // 監聽文字輸入，即時同步單組三聯
+    container.addEventListener("input", (e) => {
+      const target = e.target;
+      if (!target.dataset.field) return;
+      const group = target.closest(".record-group");
+      if (!group) return;
+      const recIdx = Number(group.dataset.recordIndex);
+      const rec = records[recIdx];
+      if (!rec) return;
+
+      const key = target.dataset.field;
+      const sourceSlip = target.closest(".slip");
+      const sourceCopyId = sourceSlip ? Number(sourceSlip.dataset.copy) : 0;
+
+      if (target.type === "checkbox") {
+        rec[key] = target.checked;
+      } else if ((key === "teacher" || key === "subject") && sourceCopyId !== 2) {
+        return;
+      } else if (key === "officerSign" && sourceCopyId !== 3) {
+        return;
+      } else {
+        rec[key] = target.value;
+      }
+
+      group.querySelectorAll(".slip").forEach((slip) => {
+        const copyId = Number(slip.dataset.copy);
+        if (!shouldSyncToCopy(copyId, key)) return;
+        slip.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
+          if (el === target) return;
+          if (el.type === "checkbox") {
+            el.checked = rec[key];
+          } else {
+            el.value = rec[key];
+          }
+        });
+      });
+
+      if (key === "studentId") {
+        applyRosterToRecord(recIdx);
+      }
+    });
+
+    // 監聽勾選框與變更事件
+    container.addEventListener("change", (e) => {
+      const target = e.target;
+      const group = target.closest(".record-group");
+      if (!group) return;
+      const recIdx = Number(group.dataset.recordIndex);
+      const rec = records[recIdx];
+      const key = target.dataset.field;
+      if (!rec || !key) return;
+
+      if (target.type === "checkbox") {
+        rec[key] = target.checked;
+        group.querySelectorAll(".slip").forEach((slip) => {
+          const copyId = Number(slip.dataset.copy);
+          if (!shouldSyncToCopy(copyId, key)) return;
+          slip.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
+            el.checked = rec[key];
+          });
+        });
+      } else if (key === "studentId") {
+        applyRosterToRecord(recIdx);
+      }
+    });
+
+    // 移除單份批次紀錄
+    container.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-remove-record]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.removeRecord);
+      records.splice(idx, 1);
+      if (records.length === 0) {
+        records = [createDefaultRecord()];
+      }
+      renderRecords();
+      showToast("已移除該份通知單");
+    });
+
+    // Toast 顯示
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+    }
+
+    // 解析批次學號清單
+    function parseBatchIds(text) {
+      return text
+        .split(/[\r\n,，;\t\s]+/)
+        .map(id => id.trim())
+        .filter(Boolean)
+        .map((studentId) => {
+          const rec = createDefaultRecord();
+          rec.studentId = studentId;
+          return rec;
+        });
+    }
+
+    // 批次開單彈窗控制
+    const batchModal = document.getElementById("batchModal");
+    document.getElementById("btnBatchOpen").addEventListener("click", () => {
+      batchModal.classList.remove("hidden");
+      document.getElementById("batchInput").focus();
+    });
+    document.getElementById("btnBatchCancel").addEventListener("click", () => {
+      batchModal.classList.add("hidden");
+    });
+    document.getElementById("btnBatchGenerate").addEventListener("click", () => {
+      const raw = document.getElementById("batchInput").value;
+      const parsed = parseBatchIds(raw);
+      if (!parsed.length) {
+        showToast("請先輸入至少一個學號");
+        return;
+      }
+      records = parsed;
+      renderRecords();
+      records.forEach((_, idx) => applyRosterToRecord(idx));
+      batchModal.classList.add("hidden");
+      showToast(`已產生 ${records.length} 份三聯單`);
+    });
+
+    // 載入雲端名單
+    async function loadCloudRoster() {
+      if (!SHEET_API_URL || SHEET_API_URL.includes("在這裡貼上")) {
+        showToast("尚未設定雲端名單網址");
+        return;
+      }
+      try {
+        showToast("正在載入雲端名單...");
+        const res = await fetch(SHEET_API_URL);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        roster = Array.isArray(data) ? data : [];
+        records.forEach((_, idx) => applyRosterToRecord(idx));
+        showToast(`已載入 ${roster.length} 筆名單`);
+      } catch (err) {
+        console.error(err);
+        showToast("雲端名單載入失敗，請確認網址與權限");
+      }
+    }
+
+    // 檢視模式切換
+    document.querySelectorAll("[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-view]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentView = btn.dataset.view;
+        document.querySelectorAll(".slip").forEach((slip) => {
+          if (currentView === "all" || slip.dataset.copy === currentView) {
+            slip.classList.remove("hidden");
+          } else {
+            slip.classList.add("hidden");
+          }
+        });
+        document.querySelectorAll(".cut-line").forEach((line) => {
+          if (currentView === "all") {
+            line.classList.remove("hidden");
+          } else {
+            line.classList.add("hidden");
+          }
+        });
+      });
+    });
+
+    // 重新載入名單
+    document.getElementById("btnReloadRoster").addEventListener("click", loadCloudRoster);
+
+    // 清空表單（自訂 Modal）
+    const clearModal = document.getElementById("clearModal");
+    document.getElementById("btnClear").addEventListener("click", () => {
+      clearModal.classList.remove("hidden");
+    });
+    document.getElementById("btnCancelClear").addEventListener("click", () => {
+      clearModal.classList.add("hidden");
+    });
+    document.getElementById("btnConfirmClear").addEventListener("click", () => {
+      records = [createDefaultRecord()];
+      renderRecords();
+      clearModal.classList.add("hidden");
+      showToast("表單內容已清空（登記日期已重設為當天）");
+    });
+
+    // 列印
+    document.getElementById("btnPrint").addEventListener("click", () => {
+      window.print();
+    });
+
+    // 初始化
+    renderRecords();
+    loadCloudRoster();
+  </script>
+</body>
+</html>
