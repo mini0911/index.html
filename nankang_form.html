@@ -521,7 +521,7 @@
       <h3>批次開單</h3>
       <p>
         請輸入學號（每行一個，或用逗號／空白隔開）。<br>
-        產生後會自動從雲端名單帶出班級與姓名（僅第二聯帶入導師與科別）。
+        產生後會自動帶出班級與姓名（第二聯帶入老師與科別；第三聯帶入校安人員）。
       </p>
       <textarea class="batch-textarea" id="batchInput" placeholder="1120345&#10;1120346&#10;1120347&#10;1120348"></textarea>
       <div class="modal-actions">
@@ -595,7 +595,9 @@
     ];
 
     function shouldSyncToCopy(copyId, fieldKey) {
-      return !(copyId !== 2 && (fieldKey === "teacher" || fieldKey === "subject"));
+      if (fieldKey === "teacher" || fieldKey === "subject") return copyId === 2;
+      if (fieldKey === "officerSign") return copyId === 3;
+      return true;
     }
 
     function escapeAttr(val) {
@@ -606,19 +608,43 @@
         .replace(/>/g, "&gt;");
     }
 
+    function getOfficerFromRosterItem(item) {
+      return String(
+        item.officerSign ??
+        item.officer ??
+        item.校安人員 ??
+        item.輔導教官 ??
+        ""
+      ).trim();
+    }
+
+    function buildTopLeftHTML(copyId) {
+      if (copyId === 3) {
+        return `
+          <div class="top-left">
+            <span>敬會</span>
+            <input type="text" class="w-md" data-field="officerSign" placeholder="校安人員">
+          </div>
+        `;
+      }
+      const isTeacherCopy = copyId === 2;
+      return `
+        <div class="top-left">
+          <span>敬會</span>
+          <input type="text" class="w-md" data-field="teacher" placeholder="${isTeacherCopy ? "老師姓名" : "免填"}">
+          <span>老師（</span>
+          <input type="text" class="w-sm" data-field="subject" placeholder="${isTeacherCopy ? "科別" : "免填"}">
+          <span>科）</span>
+        </div>
+      `;
+    }
+
     function buildSlipHTML(copy, idx, recordIndex) {
       const cutLine = idx < copies.length - 1 ? `<div class="cut-line" data-cut="${copy.id}"></div>` : "";
-      const isTeacherCopy = copy.id === 2;
       return `
         <section class="slip ${copy.cls} ${currentView !== "all" && String(copy.id) !== currentView ? "hidden" : ""}" data-copy="${copy.id}">
           <div class="slip-top">
-            <div class="top-left">
-              <span>敬會</span>
-              <input type="text" class="w-md" data-field="teacher" placeholder="${isTeacherCopy ? "導師姓名" : "免填"}">
-              <span>老師（</span>
-              <input type="text" class="w-sm" data-field="subject" placeholder="${isTeacherCopy ? "科別" : "免填"}">
-              <span>科）</span>
-            </div>
+            ${buildTopLeftHTML(copy.id)}
           </div>
 
           <div class="slip-title">臺北市立南港高工學生生活輔導通知單</div>
@@ -729,9 +755,7 @@
               <td colspan="4" style="padding: 4px 6px;">
                 督導師長簽章：<input type="text" class="w-lg" data-field="supervisorSign">
               </td>
-              <td colspan="2" style="padding: 4px 6px;">
-                輔導教官簽章：<input type="text" style="width: 100px;" data-field="officerSign">
-              </td>
+              <td colspan="2" style="padding: 4px 6px;"></td>
             </tr>
 
             <!-- 第五列：備註 -->
@@ -805,6 +829,7 @@
         rec.studentName = match.studentName || "";
         rec.teacher = match.teacher || "";
         rec.subject = match.subject || "";
+        rec.officerSign = getOfficerFromRosterItem(match) || rec.officerSign;
         syncRecordInputs(recIdx);
         if (records.length > 1) {
           const badgeSpan = container.querySelector(`.record-group[data-record-index="${recIdx}"] .record-badge span`);
@@ -831,7 +856,9 @@
 
       if (target.type === "checkbox") {
         rec[key] = target.checked;
-      } else if (sourceCopyId !== 2 && (key === "teacher" || key === "subject")) {
+      } else if ((key === "teacher" || key === "subject") && sourceCopyId !== 2) {
+        return;
+      } else if (key === "officerSign" && sourceCopyId !== 3) {
         return;
       } else {
         rec[key] = target.value;
