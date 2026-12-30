@@ -452,7 +452,7 @@
   <div class="modal-backdrop hidden" id="clearModal">
     <div class="modal-box">
       <h3>確定清空表單？</h3>
-      <p>這將會清除三聯單上所有已輸入的文字與勾選項目。</p>
+      <p>這將會清除三聯單上所有已輸入的文字與勾選項目（登記日期會重設為當天）。</p>
       <div class="modal-actions">
         <button class="btn" id="btnCancelClear">取消</button>
         <button class="btn btn-danger" id="btnConfirmClear">確定清空</button>
@@ -463,36 +463,45 @@
   <script>
     const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
 
-    const defaultState = {
-      teacher: "",
-      subject: "",
-      className: "",
-      studentId: "",
-      studentName: "",
-      regYear: "",
-      regMonth: "",
-      regDay: "",
-      reasonHomework: false,
-      reasonUniform: false,
-      reasonCleaning: false,
-      reasonOrder: false,
-      reasonClassRule: false,
-      reasonClassRuleText: "",
-      reasonLate: false,
-      reasonOther: false,
-      reasonOtherText: "",
-      teacherSign: "",
-      studentSign: "",
-      doneYear: "",
-      doneMonth: "",
-      doneDay: "",
-      supervisorSign: "",
-      approveDone: false,
-      approveUndone: false,
-      officerSign: ""
-    };
+    function getTodayROCDate() {
+      const now = new Date();
+      return {
+        regYear: String(now.getFullYear() - 1911),
+        regMonth: String(now.getMonth() + 1),
+        regDay: String(now.getDate())
+      };
+    }
 
-    let state = { ...defaultState };
+    function createDefaultState() {
+      return {
+        teacher: "",
+        subject: "",
+        className: "",
+        studentId: "",
+        studentName: "",
+        ...getTodayROCDate(),
+        reasonHomework: false,
+        reasonUniform: false,
+        reasonCleaning: false,
+        reasonOrder: false,
+        reasonClassRule: false,
+        reasonClassRuleText: "",
+        reasonLate: false,
+        reasonOther: false,
+        reasonOtherText: "",
+        teacherSign: "",
+        studentSign: "",
+        doneYear: "",
+        doneMonth: "",
+        doneDay: "",
+        supervisorSign: "",
+        approveDone: false,
+        approveUndone: false,
+        officerSign: ""
+      };
+    }
+
+    let state = createDefaultState();
     let roster = [];
 
     const copies = [
@@ -502,19 +511,20 @@
     ];
 
     function shouldSyncToCopy(copyId, fieldKey) {
-      return !(copyId === 3 && (fieldKey === "teacher" || fieldKey === "subject"));
+      return !(copyId !== 2 && (fieldKey === "teacher" || fieldKey === "subject"));
     }
 
     function buildSlipHTML(copy, idx) {
       const cutLine = idx < copies.length - 1 ? `<div class="cut-line" data-cut="${copy.id}"></div>` : "";
+      const isTeacherCopy = copy.id === 2;
       return `
         <section class="slip ${copy.cls}" data-copy="${copy.id}">
           <div class="slip-top">
             <div class="top-left">
               <span>敬會</span>
-              <input type="text" class="w-md" data-field="teacher" placeholder="${copy.id === 3 ? "免填" : "導師姓名"}">
+              <input type="text" class="w-md" data-field="teacher" placeholder="${isTeacherCopy ? "導師姓名" : "免填"}">
               <span>老師（</span>
-              <input type="text" class="w-sm" data-field="subject" placeholder="${copy.id === 3 ? "免填" : "科別"}">
+              <input type="text" class="w-sm" data-field="subject" placeholder="${isTeacherCopy ? "科別" : "免填"}">
               <span>科）</span>
             </div>
           </div>
@@ -658,7 +668,7 @@
     const container = document.getElementById("sheetsContainer");
     container.innerHTML = copies.map(buildSlipHTML).join("");
 
-    // 將狀態同步到各聯欄位（第三聯不帶入老師與科別）
+    // 將狀態同步到各聯欄位（僅第二聯帶入／同步老師與科別）
     function syncAllInputs() {
       document.querySelectorAll(".slip").forEach((slip) => {
         const copyId = Number(slip.dataset.copy);
@@ -674,7 +684,7 @@
       });
     }
 
-    // 依輸入的學號自動帶出班級、姓名、導師、科別
+    // 依輸入的學號自動帶出班級、姓名，並僅在第二聯帶入老師與科別
     function tryAutoFillByStudentId() {
       if (!roster.length) return;
       const targetId = String(state.studentId || "").trim();
@@ -690,7 +700,7 @@
       }
     }
 
-    // 監聽文字輸入，即時同步三聯（第三聯的老師/科別不覆蓋第一、二聯）
+    // 監聽文字輸入，即時同步三聯（第一、三聯的老師/科別不覆蓋第二聯）
     container.addEventListener("input", (e) => {
       const target = e.target;
       if (!target.dataset.field) return;
@@ -700,7 +710,7 @@
 
       if (target.type === "checkbox") {
         state[key] = target.checked;
-      } else if (sourceCopyId === 3 && (key === "teacher" || key === "subject")) {
+      } else if (sourceCopyId !== 2 && (key === "teacher" || key === "subject")) {
         return;
       } else {
         state[key] = target.value;
@@ -811,13 +821,13 @@
       clearModal.classList.add("hidden");
     });
     document.getElementById("btnConfirmClear").addEventListener("click", () => {
-      state = { ...defaultState };
-      document.querySelectorAll('.slip[data-copy="3"] [data-field="teacher"], .slip[data-copy="3"] [data-field="subject"]').forEach((el) => {
+      state = createDefaultState();
+      document.querySelectorAll('.slip:not([data-copy="2"]) [data-field="teacher"], .slip:not([data-copy="2"]) [data-field="subject"]').forEach((el) => {
         el.value = "";
       });
       syncAllInputs();
       clearModal.classList.add("hidden");
-      showToast("表單內容已清空");
+      showToast("表單內容已清空（登記日期已重設為當天）");
     });
 
     // 列印
