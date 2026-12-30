@@ -434,7 +434,6 @@
         border-bottom-color: transparent;
       }
 
-      /* 列印時的虛線裁切線 */
       .cut-line {
         display: block;
         border-top: 1px dashed #9ca3af;
@@ -456,11 +455,16 @@
       <button class="btn" data-view="3">第三聯（白）</button>
     </div>
     <div class="toolbar-group">
+      <button class="btn" id="btnReloadRoster">重新載入名單</button>
       <button class="btn" id="btnNextSerial">流水號 +1</button>
       <button class="btn btn-danger" id="btnClear">清空表單</button>
       <button class="btn btn-primary" id="btnPrint">列印 / 另存 PDF</button>
     </div>
   </div>
+
+  <!-- 雲端名單自動完成清單 -->
+  <datalist id="studentIdList"></datalist>
+  <datalist id="studentNameList"></datalist>
 
   <!-- 三聯單容器 -->
   <div class="sheets-container" id="sheetsContainer"></div>
@@ -481,6 +485,9 @@
   </div>
 
   <script>
+    // 請替換為您的 Google Apps Script 網頁應用程式部署網址（結尾為 /exec）
+    const SHEET_API_URL = "在這裡貼上你的_Apps_Script_部署網址/exec";
+
     const defaultState = {
       serial: "007760",
       teacher: "",
@@ -512,6 +519,7 @@
     };
 
     let state = { ...defaultState };
+    let roster = [];
 
     const copies = [
       { id: 1, cls: "copy-1", label: "第一聯" },
@@ -555,9 +563,9 @@
               <td class="label-center">班<br>級</td>
               <td><input type="text" class="w-full" data-field="className"></td>
               <td class="label-center">學<br>號</td>
-              <td><input type="text" class="w-full" data-field="studentId"></td>
+              <td><input type="text" class="w-full" data-field="studentId" list="studentIdList" placeholder="輸入學號"></td>
               <td class="label-center">姓<br>名</td>
-              <td><input type="text" class="w-full" data-field="studentName"></td>
+              <td><input type="text" class="w-full" data-field="studentName" list="studentNameList" placeholder="輸入姓名"></td>
               <td class="label-center">登<br>記<br>日<br>期</td>
               <td style="text-align: center;">
                 <input type="text" class="w-xs" data-field="regYear">年
@@ -687,6 +695,29 @@
       });
     }
 
+    // 依學號或姓名比對雲端名單並自動帶出
+    function tryAutoFill(key, val) {
+      if (!roster.length) return;
+      const trimmed = val.trim();
+      if (!trimmed) return;
+
+      let match = null;
+      if (key === "studentId") {
+        match = roster.find(s => String(s.studentId).trim() === trimmed);
+      } else if (key === "studentName") {
+        match = roster.find(s => String(s.studentName).trim() === trimmed);
+      }
+
+      if (match) {
+        state.className = match.className || state.className;
+        state.studentId = match.studentId || state.studentId;
+        state.studentName = match.studentName || state.studentName;
+        state.teacher = match.teacher || state.teacher;
+        state.subject = match.subject || state.subject;
+        syncAllInputs();
+      }
+    }
+
     // 監聽輸入與勾選，即時同步三聯
     container.addEventListener("input", (e) => {
       const target = e.target;
@@ -702,16 +733,24 @@
           el.value = state[key];
         }
       });
+
+      if (key === "studentId" || key === "studentName") {
+        tryAutoFill(key, target.value);
+      }
     });
 
     container.addEventListener("change", (e) => {
       const target = e.target;
-      if (target.type === "checkbox" && target.dataset.field) {
-        const key = target.dataset.field;
+      const key = target.dataset.field;
+      if (!key) return;
+
+      if (target.type === "checkbox") {
         state[key] = target.checked;
         document.querySelectorAll(`[data-field="${key}"]`).forEach((el) => {
           el.checked = state[key];
         });
+      } else if (key === "studentId" || key === "studentName") {
+        tryAutoFill(key, target.value);
       }
     });
 
@@ -722,7 +761,36 @@
       toast.textContent = msg;
       toast.classList.add("show");
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+    }
+
+    // 載入雲端名單
+    async function loadCloudRoster() {
+      if (!SHEET_API_URL || SHEET_API_URL.includes("在這裡貼上")) {
+        showToast("尚未設定雲端名單網址");
+        return;
+      }
+      try {
+        showToast("正在載入雲端名單...");
+        const res = await fetch(SHEET_API_URL);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        roster = Array.isArray(data) ? data : [];
+
+        const idList = document.getElementById("studentIdList");
+        const nameList = document.getElementById("studentNameList");
+        idList.innerHTML = roster
+          .map(s => `<option value="${s.studentId}">${s.className} ${s.studentName}</option>`)
+          .join("");
+        nameList.innerHTML = roster
+          .map(s => `<option value="${s.studentName}">${s.className} ${s.studentId}</option>`)
+          .join("");
+
+        showToast(`已載入 ${roster.length} 筆名單`);
+      } catch (err) {
+        console.error(err);
+        showToast("雲端名單載入失敗，請確認網址與權限");
+      }
     }
 
     // 檢視模式切換
@@ -747,6 +815,9 @@
         });
       });
     });
+
+    // 重新載入名單
+    document.getElementById("btnReloadRoster").addEventListener("click", loadCloudRoster);
 
     // 流水號 +1
     document.getElementById("btnNextSerial").addEventListener("click", () => {
@@ -781,6 +852,7 @@
 
     // 初始化
     syncAllInputs();
+    loadCloudRoster();
   </script>
 </body>
 </html>
