@@ -148,15 +148,6 @@
       gap: 2px;
     }
 
-    .top-serial {
-      font-family: "Courier New", monospace;
-      font-size: 17px;
-      font-weight: bold;
-      color: #c53030;
-      display: flex;
-      align-items: center;
-    }
-
     .slip-title {
       text-align: center;
       font-size: 20px;
@@ -220,16 +211,6 @@
     .w-sm { width: 55px; text-align: center; }
     .w-md { width: 90px; }
     .w-lg { width: 145px; }
-
-    .serial-input {
-      width: 82px;
-      text-align: right;
-      font-family: "Courier New", monospace;
-      font-size: 17px;
-      font-weight: bold;
-      color: #c53030 !important;
-      border-bottom: none !important;
-    }
 
     /* 違規事由核取方塊 */
     .reason-grid {
@@ -456,7 +437,6 @@
     </div>
     <div class="toolbar-group">
       <button class="btn" id="btnReloadRoster">重新載入名單</button>
-      <button class="btn" id="btnNextSerial">流水號 +1</button>
       <button class="btn btn-danger" id="btnClear">清空表單</button>
       <button class="btn btn-primary" id="btnPrint">列印 / 另存 PDF</button>
     </div>
@@ -472,7 +452,7 @@
   <div class="modal-backdrop hidden" id="clearModal">
     <div class="modal-box">
       <h3>確定清空表單？</h3>
-      <p>這將會清除三聯單上所有已輸入的文字與勾選項目（流水號將保留）。</p>
+      <p>這將會清除三聯單上所有已輸入的文字與勾選項目。</p>
       <div class="modal-actions">
         <button class="btn" id="btnCancelClear">取消</button>
         <button class="btn btn-danger" id="btnConfirmClear">確定清空</button>
@@ -484,7 +464,6 @@
     const SHEET_API_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
 
     const defaultState = {
-      serial: "007760",
       teacher: "",
       subject: "",
       className: "",
@@ -537,9 +516,6 @@
               <span>老師（</span>
               <input type="text" class="w-sm" data-field="subject" placeholder="${copy.id === 3 ? "免填" : "科別"}">
               <span>科）</span>
-            </div>
-            <div class="top-serial">
-              <input type="text" class="serial-input" data-field="serial" maxlength="8">
             </div>
           </div>
 
@@ -826,16 +802,6 @@
     // 重新載入名單
     document.getElementById("btnReloadRoster").addEventListener("click", loadCloudRoster);
 
-    // 流水號 +1
-    document.getElementById("btnNextSerial").addEventListener("click", () => {
-      const num = parseInt(state.serial, 10);
-      const next = isNaN(num) ? 1 : num + 1;
-      const len = Math.max(6, state.serial.length);
-      state.serial = String(next).padStart(len, "0");
-      syncAllInputs();
-      showToast(`流水號已更新為 ${state.serial}`);
-    });
-
     // 清空表單（自訂 Modal）
     const clearModal = document.getElementById("clearModal");
     document.getElementById("btnClear").addEventListener("click", () => {
@@ -845,8 +811,7 @@
       clearModal.classList.add("hidden");
     });
     document.getElementById("btnConfirmClear").addEventListener("click", () => {
-      const keepSerial = state.serial;
-      state = { ...defaultState, serial: keepSerial };
+      state = { ...defaultState };
       document.querySelectorAll('.slip[data-copy="3"] [data-field="teacher"], .slip[data-copy="3"] [data-field="subject"]').forEach((el) => {
         el.value = "";
       });
