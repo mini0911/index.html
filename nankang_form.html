@@ -353,7 +353,7 @@
     }
 
     .modal-box.wide {
-      max-width: 580px;
+      max-width: 520px;
     }
 
     .modal-box h3 {
@@ -375,8 +375,8 @@
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 13px;
-      line-height: 1.55;
+      font-size: 14px;
+      line-height: 1.6;
       resize: vertical;
       margin-bottom: 14px;
       outline: none;
@@ -519,11 +519,10 @@
     <div class="modal-box wide">
       <h3>批次開單</h3>
       <p>
-        每行一筆「學號」與「違規事由」（可用逗號、Tab 或空白分隔）。<br>
-        支援關鍵字：作業、服儀、打掃、秩序、遲到、班規(內容)、其他:內容。<br>
-        範例：<code>1120345, 作業遲交 遲到</code>
+        請輸入學號（每行一個，或用逗號／空白隔開）。<br>
+        產生後會自動從雲端名單帶出班級與姓名（僅第二聯帶入導師與科別）。
       </p>
-      <textarea class="batch-textarea" id="batchInput" placeholder="1120345, 作業遲交&#10;1120346, 違反服儀規定&#10;1120347, 班規(抽菸)&#10;1120348, 其他:未帶課本"></textarea>
+      <textarea class="batch-textarea" id="batchInput" placeholder="1120345&#10;1120346&#10;1120347&#10;1120348"></textarea>
       <div class="modal-actions">
         <button class="btn" id="btnBatchCancel">取消</button>
         <button class="btn btn-primary" id="btnBatchGenerate">產生三聯單</button>
@@ -906,51 +905,17 @@
       toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
     }
 
-    // 解析批次文字
-    function parseBatchLines(text) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      return lines.map((line) => {
-        const rec = createDefaultRecord();
-        const match = line.match(/^([^\s,，\t]+)\s*[,，\t]?\s*(.*)$/);
-        const studentId = match ? match[1].trim() : line.trim();
-        const reasonText = match ? match[2].trim() : "";
-
-        rec.studentId = studentId;
-
-        if (reasonText) {
-          if (/作業|缺交|遲交/.test(reasonText)) rec.reasonHomework = true;
-          if (/服儀/.test(reasonText)) rec.reasonUniform = true;
-          if (/打掃/.test(reasonText)) rec.reasonCleaning = true;
-          if (/秩序|上課/.test(reasonText)) rec.reasonOrder = true;
-          if (/遲到/.test(reasonText)) rec.reasonLate = true;
-
-          const classRuleMatch = reasonText.match(/班規\s*[（(]([^）)]*)[）)]?/);
-          if (classRuleMatch || /班規/.test(reasonText)) {
-            rec.reasonClassRule = true;
-            if (classRuleMatch && classRuleMatch[1]) {
-              rec.reasonClassRuleText = classRuleMatch[1].trim();
-            }
-          }
-
-          const otherMatch = reasonText.match(/其他\s*[:：]?\s*(.+)$/);
-          if (otherMatch) {
-            rec.reasonOther = true;
-            rec.reasonOtherText = otherMatch[1].trim();
-          } else if (
-            !rec.reasonHomework &&
-            !rec.reasonUniform &&
-            !rec.reasonCleaning &&
-            !rec.reasonOrder &&
-            !rec.reasonLate &&
-            !rec.reasonClassRule
-          ) {
-            rec.reasonOther = true;
-            rec.reasonOtherText = reasonText;
-          }
-        }
-
-        return rec;
-      });
+    // 解析批次學號清單
+    function parseBatchIds(text) {
+      return text
+        .split(/[\r\n,，;\t\s]+/)
+        .map(id => id.trim())
+        .filter(Boolean)
+        .map((studentId) => {
+          const rec = createDefaultRecord();
+          rec.studentId = studentId;
+          return rec;
+        });
     }
 
     // 批次開單彈窗控制
@@ -964,9 +929,9 @@
     });
     document.getElementById("btnBatchGenerate").addEventListener("click", () => {
       const raw = document.getElementById("batchInput").value;
-      const parsed = parseBatchLines(raw);
+      const parsed = parseBatchIds(raw);
       if (!parsed.length) {
-        showToast("請先輸入至少一筆學號");
+        showToast("請先輸入至少一個學號");
         return;
       }
       records = parsed;
