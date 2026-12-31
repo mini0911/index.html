@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>服儀點放單線上系統</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
+      background: #f3f4f6;
+      color: #111;
+    }
+
+    /* ── 線上操作面板（列印時自動隱藏） ── */
+    .control-panel {
+      max-width: 1120px;
+      margin: 0 auto 24px;
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    .control-panel h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+      color: #1f2937;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      margin-bottom: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 13px;
+      color: #374151;
+      font-weight: 600;
+    }
+
+    .field input,
+    .field textarea {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .btn {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .btn:hover {
+      opacity: 0.9;
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      color: #fff;
+    }
+
+    .btn-success {
+      background: #059669;
+      color: #fff;
+    }
+
+    .btn-dark {
+      background: #111827;
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      color: #fff;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .status {
+      font-size: 13px;
+      color: #4b5563;
+      margin-top: 6px;
+      min-height: 18px;
+    }
+
+    .entry-list {
+      margin-top: 10px;
+      border-top: 1px solid #e5e7eb;
+      padding-top: 10px;
+      font-size: 13px;
+    }
+
+    .entry-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      padding: 4px 8px;
+      margin: 0 6px 6px 0;
+    }
+
+    /* ── A4 橫式列印預覽紙張 ── */
+    .page-wrapper {
+      display: flex;
+      justify-content: center;
+    }
+
+    .a4-sheet {
+      width: 297mm;
+      min-height: 210mm;
+      background: #fff;
+      padding: 10mm 8mm 12mm;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .header-block {
+      text-align: center;
+      font-family: "DFKai-SB", "BiauKai", "標楷體", serif;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .header-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      margin: 0 0 2px;
+    }
+
+    .header-rules {
+      font-size: 21px;
+      font-weight: 700;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    table.form-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-family: "DFKai-SB", "BiauKai", "標楷體", serif;
+    }
+
+    table.form-table th,
+    table.form-table td {
+      border: 1.5px solid #000;
+      padding: 5px 7px;
+      font-size: 16px;
+      text-align: left;
+      vertical-align: middle;
+      word-break: break-word;
+      height: 30px;
+    }
+
+    table.form-table th {
+      font-weight: 400;
+    }
+
+    .col-class { width: 9%; }
+    .col-id { width: 10%; }
+    .col-name { width: 19%; }
+    .col-reason { width: 35%; }
+    .col-staff { width: 16%; }
+    .col-sign { width: 11%; }
+
+    .footer-note {
+      text-align: center;
+      font-family: "Microsoft JhengHei", "DFKai-SB", sans-serif;
+      font-size: 40px;
+      font-weight: 800;
+      font-style: italic;
+      letter-spacing: 2px;
+      margin-top: 24px;
+    }
+
+    /* ── 列印樣式 ── */
+    @page {
+      size: A4 landscape;
+      margin: 6mm;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+
+      .control-panel {
+        display: none !important;
+      }
+
+      .a4-sheet {
+        width: 100%;
+        min-height: 195mm;
+        box-shadow: none;
+        padding: 4mm 2mm;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 線上操作面板 -->
+  <div class="control-panel">
+    <h2>服儀點放單 線上登錄與 PDF 產生器</h2>
+
+    <div class="row">
+      <div class="field">
+        <label>標題日期（4碼）</label>
+        <input id="titleDate" type="text" maxlength="4" style="width: 100px;" />
+      </div>
+      <div class="field">
+        <label>學號（輸入後按 Enter 或點查詢）</label>
+        <input id="studentId" type="text" placeholder="例如：115001" style="width: 170px;" />
+      </div>
+      <div class="field">
+        <label>原因（自動帶日期前綴）</label>
+        <input id="reasonInput" type="text" placeholder="例如：便褲、未紮衣服" style="width: 220px;" />
+      </div>
+      <div class="field">
+        <label>糾正校安（可留空自動帶入）</label>
+        <input id="staffOverride" type="text" placeholder="留空則帶雲端資料" style="width: 160px;" />
+      </div>
+      <button class="btn btn-primary" onclick="addSingle()">新增至點放單</button>
+      <button class="btn btn-success" onclick="window.print()">列印 / 另存 PDF</button>
+      <button class="btn btn-dark" onclick="clearAll()">清空名單</button>
+    </div>
+
+    <div class="row">
+      <div class="field" style="flex: 1; min-width: 280px;">
+        <label>批次新增（每行一筆，格式：<code>學號</code> 或 <code>學號,原因</code>）</label>
+        <textarea id="batchInput" rows="2" placeholder="115001,便褲&#10;115002,未穿制服"></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="addBatch()">批次帶入雲端資料</button>
+    </div>
+
+    <div class="status" id="statusMsg">就緒：請輸入學號並新增。</div>
+    <div class="entry-list" id="entryChips"></div>
+  </div>
+
+  <!-- A4 橫式點放單預覽 -->
+  <div class="page-wrapper">
+    <div class="a4-sheet">
+      <div>
+        <div class="header-block">
+          <p class="header-title"><span id="displayTitleDate">1230</span>服儀點放單</p>
+          <ul class="header-rules">
+            <li>1. 冊列名單請於當日放學完成生活輔導，如有狀況請洽輔導校安。</li>
+            <li>2. 持續累犯且未完成生活輔導者則不得進行任何改過銷過。</li>
+            <li>3. 欲進行改過銷過者需先完成未完成之服儀點放。</li>
+          </ul>
+        </div>
+
+        <table class="form-table">
+          <thead>
+            <tr>
+              <th class="col-class">班級</th>
+              <th class="col-id">學號</th>
+              <th class="col-name">姓名</th>
+              <th class="col-reason">原因</th>
+              <th class="col-staff">糾正校安</th>
+              <th class="col-sign">簽名</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="footer-note">請服儀不合格者攜帶本單至學安室實施生活輔導</div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
+    const rowsData = [];
+
+    // 初始化當天日期（MMDD 與 M/D）
+    function initDates() {
+      const now = new Date();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      const titleInput = document.getElementById("titleDate");
+      titleInput.value = `${mm}${dd}`;
+      document.getElementById("displayTitleDate").textContent = titleInput.value;
+
+      titleInput.addEventListener("input", () => {
+        document.getElementById("displayTitleDate").textContent = titleInput.value || "____";
+      });
+    }
+
+    function getSlashDate() {
+      const raw = document.getElementById("titleDate").value.trim();
+      if (raw.length === 4 && /^\d{4}$/.test(raw)) {
+        return `${parseInt(raw.slice(0, 2), 10)}/${parseInt(raw.slice(2, 4), 10)}`;
+      }
+      const now = new Date();
+      return `${now.getMonth() + 1}/${now.getDate()}`;
+    }
+
+    // 呼叫 Google Apps Script 雲端試算表取得學生資料
+    async function fetchStudent(studentId) {
+      const url = `${GAS_URL}?id=${encodeURIComponent(studentId)}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("雲端連線失敗");
+      const data = await res.json();
+      return data;
+    }
+
+    function setStatus(msg) {
+      document.getElementById("statusMsg").textContent = msg;
+    }
+
+    async function addSingle() {
+      const idEl = document.getElementById("studentId");
+      const reasonEl = document.getElementById("reasonInput");
+      const staffEl = document.getElementById("staffOverride");
+      const sid = idEl.value.trim();
+      if (!sid) {
+        setStatus("請先輸入學號。");
+        return;
+      }
+
+      setStatus(`正在從雲端查詢學號 ${sid}...`);
+      try {
+        const info = await fetchStudent(sid);
+        const cls = info.class || info.班級 || "";
+        const name = info.name || info.姓名 || "";
+        const staff = staffEl.value.trim() || info.staff || info.校安人員 || info.糾正校安 || "";
+        const rawReason = reasonEl.value.trim();
+        const reason = rawReason
+          ? (rawReason.includes("/") ? rawReason : `${getSlashDate()}${rawReason}`)
+          : `${getSlashDate()}`;
+
+        rowsData.push({ cls, sid, name, reason, staff });
+        renderTable();
+        setStatus(`已新增：${cls} ${sid} ${name}`);
+        idEl.value = "";
+        idEl.focus();
+      } catch (err) {
+        setStatus(`查詢失敗（${err.message}），已先建立空白資料列供手動檢查。`);
+        rowsData.push({
+          cls: "",
+          sid,
+          name: "",
+          reason: `${getSlashDate()}${reasonEl.value.trim()}`,
+          staff: staffEl.value.trim()
+        });
+        renderTable();
+      }
+    }
+
+    async function addBatch() {
+      const text = document.getElementById("batchInput").value.trim();
+      if (!text) return;
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const staffOverride = document.getElementById("staffOverride").value.trim();
+      setStatus(`批次查詢中（共 ${lines.length} 筆）...`);
+
+      for (const line of lines) {
+        const [sidPart, reasonPart] = line.split(/[,，]/).map(s => (s || "").trim());
+        if (!sidPart) continue;
+        try {
+          const info = await fetchStudent(sidPart);
+          const cls = info.class || info.班級 || "";
+          const name = info.name || info.姓名 || "";
+          const staff = staffOverride || info.staff || info.校安人員 || info.糾正校安 || "";
+          const reason = reasonPart
+            ? (reasonPart.includes("/") ? reasonPart : `${getSlashDate()}${reasonPart}`)
+            : `${getSlashDate()}`;
+          rowsData.push({ cls, sid: sidPart, name, reason, staff });
+        } catch {
+          rowsData.push({
+            cls: "",
+            sid: sidPart,
+            name: "",
+            reason: `${getSlashDate()}${reasonPart || ""}`,
+            staff: staffOverride
+          });
+        }
+      }
+      renderTable();
+      document.getElementById("batchInput").value = "";
+      setStatus(`批次新增完成（共 ${lines.length} 筆）。`);
+    }
+
+    function removeRow(index) {
+      rowsData.splice(index, 1);
+      renderTable();
+    }
+
+    function clearAll() {
+      rowsData.length = 0;
+      renderTable();
+      setStatus("已清空所有名單。");
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("tableBody");
+      const chips = document.getElementById("entryChips");
+      tbody.innerHTML = "";
+      chips.innerHTML = "";
+
+      if (rowsData.length === 0) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td></td><td></td><td></td><td>${getSlashDate()}便褲</td><td></td><td></td>`;
+        tbody.appendChild(tr);
+        return;
+      }
+
+      rowsData.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${row.cls}</td>
+          <td>${row.sid}</td>
+          <td>${row.name}</td>
+          <td>${row.reason}</td>
+          <td>${row.staff}</td>
+          <td></td>
+        `;
+        tbody.appendChild(tr);
+
+        const chip = document.createElement("span");
+        chip.className = "entry-chip";
+        chip.innerHTML = `${row.cls} ${row.sid} ${row.name}｜${row.reason} <button class="btn btn-danger" onclick="removeRow(${idx})">✕</button>`;
+        chips.appendChild(chip);
+      });
+    }
+
+    document.getElementById("studentId").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addSingle();
+      }
+    });
+
+    initDates();
+    renderTable();
+  </script>
+</body>
+</html>
