@@ -114,6 +114,24 @@
       font-size: 14px;
     }
 
+    .lookup-preview {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #1e293b;
+    }
+
+    .lookup-preview strong {
+      color: #0f172a;
+    }
+
     .btn {
       padding: 9px 14px;
       border: none;
@@ -312,7 +330,7 @@
         <input id="titleDate" type="text" maxlength="4" style="width: 100px;" />
       </div>
       <div class="field">
-        <label>學號（輸入後按 Enter 或點新增）</label>
+        <label>學號（輸入後自動帶入）</label>
         <input id="studentId" type="text" placeholder="例如：115001" style="width: 160px;" />
       </div>
       <div class="field">
@@ -326,6 +344,13 @@
       <button class="btn btn-primary" onclick="addSingle()">新增至點放單</button>
       <button class="btn btn-success" onclick="window.print()">列印 / 另存 PDF</button>
       <button class="btn btn-dark" onclick="clearAll()">清空名單</button>
+    </div>
+
+    <div class="lookup-preview" id="lookupPreview">
+      <span>自動帶入預覽：</span>
+      <span>班級：<strong id="previewClass">—</strong></span>
+      <span>姓名：<strong id="previewName">—</strong></span>
+      <span>糾正校安：<strong id="previewStaff">—</strong></span>
     </div>
 
     <div class="row">
@@ -411,6 +436,9 @@
     const SESSION_KEY = "dresscode_auth_user";
 
     const rowsData = [];
+    const studentCache = new Map();
+    let lookupTimer = null;
+    let activeLookupId = "";
 
     function checkAuth() {
       const saved = sessionStorage.getItem(SESSION_KEY);
@@ -480,22 +508,125 @@
       document.getElementById("statusMsg").textContent = msg;
     }
 
-    async function fetchStudent(studentId) {
+    function setPreview(cls = "—", name = "—", staff = "—") {
+      document.getElementById("previewClass").textContent = cls || "—";
+      document.getElementById("previewName").textContent = name || "—";
+      document.getElementById("previewStaff").textContent = staff || "—";
+    }
+
+    function pickRecord(raw) {
+      if (!raw) return {};
+      if (Array.isArray(raw)) return raw[0] || {};
+      if (raw.student && typeof raw.student === "object") return raw.student;
+      if (raw.record && typeof raw.record === "object") return raw.record;
+      if (raw.data && typeof raw.data === "object" && !Array.isArray(raw.data)) return raw.data;
+      if (Array.isArray(raw.data)) return raw.data[0] || {};
+      return raw;
+    }
+
+    function normalizeStudent(raw, sid) {
+      const rec = pickRecord(raw);
+      const cls = String(rec.class ?? rec.班級 ?? rec.gradeClass ?? "").trim();
+      const name = String(rec.name ?? rec.姓名 ?? rec.studentName ?? "").trim();
+      const staff = String(
+        rec.staff ?? rec.糾正校安 ?? rec.校安人員 ?? rec.輔導校安 ?? rec.校安 ?? ""
+      ).trim();
+      return { sid, cls, name, staff };
+    }
+
+    function fetchJsonp(url) {
+      return new Promise((resolve, reject) => {
+        const cbName = "gasCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+        const script = document.createElement("script");
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error("JSONP 逾時"));
+        }, 8000);
+
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data || {});
+        };
+        script.onerror = () => {
+          cleanup();
+          reject(new Error("JSONP 載入失敗"));
+        };
+
+        const sep = url.includes("?") ? "&" : "?";
+        script.src = `${url}${sep}callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function fetchStudent(studentId, force = false) {
+      const sid = String(studentId).trim();
+      if (!force && studentCache.has(sid)) {
+        return studentCache.get(sid);
+      }
+
       const baseUrl = getGasUrl();
-      const res = await fetch(`${baseUrl}?id=${encodeURIComponent(studentId)}`);
-      if (!res.ok) throw new Error("Apps Script 連線失敗");
-      return await res.json();
+      const queryUrl = `${baseUrl}?id=${encodeURIComponent(sid)}`;
+      let raw = {};
+
+      try {
+        const res = await fetch(queryUrl, { method: "GET", redirect: "follow" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        raw = await res.json();
+      } catch {
+        raw = await fetchJsonp(queryUrl);
+      }
+
+      const normalized = normalizeStudent(raw, sid);
+      studentCache.set(sid, normalized);
+      return normalized;
+    }
+
+    async function previewStudentById(sid) {
+      const cleanId = String(sid || "").trim();
+      activeLookupId = cleanId;
+      if (!cleanId) {
+        setPreview();
+        return;
+      }
+
+      setPreview("查詢中…", "查詢中…", "查詢中…");
+      try {
+        const info = await fetchStudent(cleanId);
+        if (activeLookupId !== cleanId) return;
+        setPreview(info.cls, info.name, info.staff);
+        if (info.name || info.cls || info.staff) {
+          setStatus(`已帶入 ${cleanId}：${info.cls} ${info.name}（校安：${info.staff || "無"}）`);
+        } else {
+          setStatus(`查無學號 ${cleanId} 的雲端資料。`);
+        }
+      } catch (err) {
+        if (activeLookupId !== cleanId) return;
+        setPreview("—", "—", "—");
+        setStatus(`查詢失敗：${err.message}`);
+      }
     }
 
     async function testGasConnection() {
       setStatus("正在測試 Apps Script 連線...");
       try {
-        const res = await fetch(getGasUrl());
+        const res = await fetch(getGasUrl(), { method: "GET", redirect: "follow" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setStatus("雲端連線正常，可開始查詢學號。");
+        setStatus("雲端連線正常，輸入學號即可自動帶出資料。");
       } catch (err) {
         setStatus(`連線失敗（${err.message}），請確認部署權限是否為「所有人」。`);
       }
+    }
+
+    function formatReason(rawReason) {
+      const trimmed = (rawReason || "").trim();
+      if (!trimmed) return "";
+      return trimmed.includes("/") ? trimmed : `${getSlashDate()}${trimmed}`;
     }
 
     async function addSingle() {
@@ -506,33 +637,24 @@
       if (!sid) { setStatus("請先輸入學號。"); return; }
 
       setStatus(`正在從雲端查詢學號 ${sid}...`);
+      let info = { sid, cls: "", name: "", staff: "" };
       try {
-        const info = await fetchStudent(sid);
-        const cls = info.class || info.班級 || "";
-        const name = info.name || info.姓名 || "";
-        const staff = staffEl.value.trim() || info.staff || info.校安人員 || info.糾正校安 || "";
-        const rawReason = reasonEl.value.trim();
-        const reason = rawReason
-          ? (rawReason.includes("/") ? rawReason : `${getSlashDate()}${rawReason}`)
-          : "";
-
-        rowsData.push({ cls, sid, name, reason, staff });
-        renderTable();
-        setStatus(name ? `已新增：${cls} ${sid} ${name}` : `查無 ${sid}，已新增空白列供手動確認。`);
-        idEl.value = "";
-        idEl.focus();
+        info = await fetchStudent(sid);
       } catch (err) {
         setStatus(`查詢失敗（${err.message}），已新增空白列供手動確認。`);
-        const rawReason = reasonEl.value.trim();
-        rowsData.push({
-          cls: "",
-          sid,
-          name: "",
-          reason: rawReason ? (rawReason.includes("/") ? rawReason : `${getSlashDate()}${rawReason}`) : "",
-          staff: staffEl.value.trim()
-        });
-        renderTable();
       }
+
+      const staff = staffEl.value.trim() || info.staff;
+      const reason = formatReason(reasonEl.value);
+
+      rowsData.push({ cls: info.cls, sid, name: info.name, reason, staff });
+      renderTable();
+      setStatus(`已新增：${info.cls} ${sid} ${info.name}（校安：${staff || "無"}）`);
+
+      idEl.value = "";
+      activeLookupId = "";
+      setPreview();
+      idEl.focus();
     }
 
     async function addBatch() {
@@ -545,24 +667,19 @@
       for (const line of lines) {
         const [sidPart, reasonPart] = line.split(/[,，]/).map(s => (s || "").trim());
         if (!sidPart) continue;
+        let info = { sid: sidPart, cls: "", name: "", staff: "" };
         try {
-          const info = await fetchStudent(sidPart);
-          const cls = info.class || info.班級 || "";
-          const name = info.name || info.姓名 || "";
-          const staff = staffOverride || info.staff || info.校安人員 || info.糾正校安 || "";
-          const reason = reasonPart
-            ? (reasonPart.includes("/") ? reasonPart : `${getSlashDate()}${reasonPart}`)
-            : "";
-          rowsData.push({ cls, sid: sidPart, name, reason, staff });
+          info = await fetchStudent(sidPart);
         } catch {
-          rowsData.push({
-            cls: "",
-            sid: sidPart,
-            name: "",
-            reason: reasonPart ? (reasonPart.includes("/") ? reasonPart : `${getSlashDate()}${reasonPart}`) : "",
-            staff: staffOverride
-          });
+          // 保留空白列供手動檢查
         }
+        rowsData.push({
+          cls: info.cls,
+          sid: sidPart,
+          name: info.name,
+          reason: formatReason(reasonPart),
+          staff: staffOverride || info.staff
+        });
       }
       renderTable();
       document.getElementById("batchInput").value = "";
@@ -608,8 +725,27 @@
       });
     }
 
-    document.getElementById("studentId").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); addSingle(); }
+    const studentIdInput = document.getElementById("studentId");
+    studentIdInput.addEventListener("input", () => {
+      clearTimeout(lookupTimer);
+      const val = studentIdInput.value.trim();
+      if (!val) {
+        activeLookupId = "";
+        setPreview();
+        return;
+      }
+      lookupTimer = setTimeout(() => previewStudentById(val), 350);
+    });
+    studentIdInput.addEventListener("blur", () => {
+      clearTimeout(lookupTimer);
+      previewStudentById(studentIdInput.value);
+    });
+    studentIdInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(lookupTimer);
+        addSingle();
+      }
     });
 
     checkAuth();
