@@ -24,7 +24,7 @@
     <header class="bg-slate-900 text-white rounded-xl p-5 shadow-md mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold tracking-wide">校安日誌線上填報系統</h1>
-        <p class="text-slate-300 text-sm mt-1">填寫送出後將自動寫入雲端 Google 試算表（A～J 欄），並同步備份於本機。</p>
+        <p class="text-slate-300 text-sm mt-1">填寫送出後將自動寫入雲端 Google 試算表（A～J 欄）。</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button type="button" onclick="window.print()" class="bg-slate-700 hover:bg-slate-600 text-white text-sm px-3.5 py-2 rounded-lg transition">列印 A4</button>
@@ -158,34 +158,6 @@
         <span id="statusMsg" class="text-sm font-medium ml-1"></span>
       </div>
     </form>
-
-    <!-- 本機歷史紀錄 -->
-    <section class="bg-white rounded-xl shadow-sm p-5 md:p-6 mt-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 class="text-lg font-bold text-slate-800">本機填報紀錄</h2>
-        <div class="flex gap-2">
-          <button type="button" onclick="exportCSV()" class="text-sm bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg transition">匯出 CSV</button>
-          <button type="button" onclick="clearHistory()" class="text-sm bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg transition">清除本機紀錄</button>
-        </div>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm border-collapse">
-          <thead>
-            <tr class="bg-slate-100 text-slate-700 text-left">
-              <th class="p-2.5 border border-slate-200 whitespace-nowrap">日期</th>
-              <th class="p-2.5 border border-slate-200 whitespace-nowrap">天氣</th>
-              <th class="p-2.5 border border-slate-200 whitespace-nowrap">學校值星</th>
-              <th class="p-2.5 border border-slate-200 whitespace-nowrap">電話值班</th>
-              <th class="p-2.5 border border-slate-200 whitespace-nowrap">未到人員</th>
-              <th class="p-2.5 border border-slate-200 min-w-[200px]">值勤狀況及處置</th>
-            </tr>
-          </thead>
-          <tbody id="historyBody">
-            <tr><td colspan="6" class="p-4 text-center text-slate-400 border border-slate-200">尚無填報紀錄</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
   </div>
 
   <!-- A4 列印專屬版面 -->
@@ -220,13 +192,11 @@
     ];
 
     const NOTE_EXAMPLES = {
-      "正常巡查": "07:30-16:30 校園各出入口、走廊、廁所及死角定時巡查，秩序良好，無異常狀況。",
+      "正常巡查": "校園周邊一切正常",
       "服儀勸導": "上學時段於校門執行服儀與遲到勸導，已開立點放單並登記班級座號，同步通知導師掌握。",
       "校外可疑人員": "校門周邊發現不明人士逗留，立即上前關懷勸離並加強監視器巡視，學生安全無虞。",
       "偶發事件處置": "發生學生身體不適／偶發衝突，第一時間到場協助送健康中心或學安室處理，並完成家長聯繫與校安通報。"
     };
-
-    const STORAGE_KEY = "campus_safety_logs_v1";
 
     document.addEventListener("DOMContentLoaded", () => {
       const today = new Date();
@@ -266,7 +236,6 @@
       });
 
       window.addEventListener("beforeprint", updatePrintView);
-      renderHistory();
     });
 
     function appendNoteExample(key) {
@@ -365,12 +334,10 @@
           body: JSON.stringify(payload)
         });
 
-        saveToLocal(payload);
-        renderHistory();
         updatePrintView();
 
         statusMsg.className = "text-sm font-medium ml-1 text-emerald-600";
-        statusMsg.textContent = "已送出至雲端試算表，並儲存至本機紀錄！";
+        statusMsg.textContent = "已送出至雲端試算表！";
       } catch (err) {
         statusMsg.className = "text-sm font-medium ml-1 text-red-600";
         statusMsg.textContent = "傳送失敗，請檢查網路連線後再試。";
@@ -379,31 +346,6 @@
         submitBtn.textContent = "送出並寫入雲端試算表";
       }
     });
-
-    function saveToLocal(record) {
-      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      list.unshift(record);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-
-    function renderHistory() {
-      const tbody = document.getElementById("historyBody");
-      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400 border border-slate-200">尚無填報紀錄</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = list.map(item => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.date)}</td>
-          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.weather)}</td>
-          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.dutyOfficer)}</td>
-          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.phoneDuty)}</td>
-          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.absent)}</td>
-          <td class="p-2.5 border border-slate-200 whitespace-pre-wrap">${escapeHtml(item.notes)}</td>
-        </tr>
-      `).join("");
-    }
 
     function copyLineSummary() {
       const p = collectPayload();
@@ -430,35 +372,6 @@
       });
     }
 
-    function exportCSV() {
-      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      if (list.length === 0) {
-        alert("目前沒有可匯出的本機紀錄。");
-        return;
-      }
-      const headers = ["日誌日期", "天氣", "學校值星", "電話值班", "未到人員(學創人力)", "上級督導-育成", "督導時間-育成", "上級督導-學安室", "督導時間-學安室", "值勤狀況及處置"];
-      const rows = list.map(r => [
-        r.date, r.weather, r.dutyOfficer, r.phoneDuty, r.absent,
-        r.supervisorYucheng, r.timeYucheng, r.supervisorSafety, r.timeSafety, r.notes
-      ].map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(","));
-
-      const csv = "\uFEFF" + headers.join(",") + "\n" + rows.join("\n");
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `校安日誌紀錄_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-
-    function clearHistory() {
-      if (confirm("確定要清除瀏覽器中的本機填報紀錄嗎？（不會影響已寫入雲端試算表的資料）")) {
-        localStorage.removeItem(STORAGE_KEY);
-        renderHistory();
-      }
-    }
-
     function resetForm() {
       document.getElementById("logForm").reset();
       document.getElementById("allPresent").checked = true;
@@ -467,10 +380,6 @@
       const today = new Date();
       document.getElementById("date").value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       document.getElementById("statusMsg").textContent = "";
-    }
-
-    function escapeHtml(str) {
-      return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
   </script>
 </body>
