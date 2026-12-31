@@ -1,1191 +1,457 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>校安日誌線上填報系統</title>
-    <!-- 引入 Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- 引入 Noto Sans TC 字型以確保中文顯示清晰美觀 -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Noto Sans TC"', 'Inter', 'system-ui', 'sans-serif'],
-                    },
-                    colors: {
-                        campus: {
-                            50: '#f0f4f8',
-                            100: '#d9e2ec',
-                            200: '#bcccdc',
-                            300: '#9fb3c8',
-                            400: '#829ab1',
-                            500: '#627d98',
-                            600: '#486581',
-                            700: '#334e68',
-                            800: '#243b53',
-                            900: '#102a43',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        body {
-            background-color: #f0f4f8;
-            color: #102a43;
-        }
-        /* 自訂捲軸 */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f0f4f8;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #9fb3c8;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #627d98;
-        }
-
-        /* 專屬 A4 列印樣式 */
-        @media print {
-            @page {
-                size: A4 portrait;
-                margin: 15mm;
-            }
-            body {
-                background-color: #ffffff !important;
-                color: #000000 !important;
-                font-size: 12pt;
-            }
-            .no-print {
-                display: none !important;
-            }
-            .print-only {
-                display: block !important;
-            }
-            .print-table {
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 12px;
-            }
-            .print-table th,
-            .print-table td {
-                border: 1px solid #000000;
-                padding: 10px 12px;
-                text-align: left;
-                vertical-align: top;
-                line-height: 1.6;
-            }
-            .print-table th {
-                background-color: #f3f4f6 !important;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-                font-weight: 700;
-                width: 24%;
-                white-space: nowrap;
-            }
-        }
-        .print-only {
-            display: none;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>校安日誌線上填報系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+      .print-table th, .print-table td { border: 1px solid #000; padding: 8px 10px; font-size: 13px; text-align: left; vertical-align: top; }
+      .print-table th { background-color: #f3f4f6 !important; width: 28%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+    .print-only { display: none; }
+  </style>
 </head>
-<body class="font-sans antialiased min-h-screen flex flex-col">
+<body class="bg-slate-100 text-slate-800 min-h-screen">
 
-    <!-- 通知訊息 Toast (取代 alert) -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
-
-    <!-- 刪除確認 Modal (取代 confirm) -->
-    <div id="confirm-modal" class="fixed inset-0 bg-campus-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 border border-campus-100 transform transition-all">
-            <h3 id="confirm-title" class="text-lg font-bold text-campus-900 mb-2">確認操作</h3>
-            <p id="confirm-message" class="text-campus-600 text-sm mb-6">確定要執行此操作嗎？此動作無法復原。</p>
-            <div class="flex justify-end gap-3">
-                <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-campus-700 bg-campus-100 hover:bg-campus-200 transition">取消</button>
-                <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700 transition shadow-sm">確定</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 頁首 (螢幕顯示) -->
-    <header class="bg-campus-800 text-white shadow-md no-print">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-xl bg-campus-600/80 border border-campus-400/30 flex items-center justify-center shadow-inner shrink-0">
-                    <!-- 盾牌校園安全圖示 -->
-                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-                    </svg>
-                </div>
-                <div>
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-wide">校安日誌</h1>
-                    <p class="text-xs sm:text-sm text-campus-200">學安室線上填報與存檔系統</p>
-                </div>
-            </div>
-            <!-- 頁籤切換按鈕 -->
-            <div class="flex bg-campus-900/60 p-1 rounded-xl self-start sm:self-auto">
-                <button type="button" id="tab-form-btn" class="px-4 py-2 rounded-lg text-sm font-medium transition bg-white text-campus-900 shadow-sm">
-                    線上填報
-                </button>
-                <button type="button" id="tab-history-btn" class="px-4 py-2 rounded-lg text-sm font-medium transition text-campus-200 hover:text-white flex items-center gap-1.5">
-                    歷史紀錄
-                    <span id="history-count-badge" class="px-1.5 py-0.5 text-xs rounded-full bg-campus-600 text-white">0</span>
-                </button>
-            </div>
-        </div>
+  <div class="max-w-4xl mx-auto p-4 md:p-6 no-print">
+    <!-- 頂部標題 -->
+    <header class="bg-slate-900 text-white rounded-xl p-5 shadow-md mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold tracking-wide">校安日誌線上填報系統</h1>
+        <p class="text-slate-300 text-sm mt-1">填寫送出後將自動寫入雲端 Google 試算表，並同步備份於本機。</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="window.print()" class="bg-slate-700 hover:bg-slate-600 text-white text-sm px-3.5 py-2 rounded-lg transition">列印 A4</button>
+        <button type="button" onclick="copyLineSummary()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm px-3.5 py-2 rounded-lg transition">複製 LINE 摘要</button>
+      </div>
     </header>
 
-    <!-- 主內容區 (螢幕顯示) -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 no-print">
-
-        <!-- 填報表單分頁 -->
-        <section id="section-form" class="space-y-6">
-            <div class="bg-white rounded-2xl shadow-sm border border-campus-200 overflow-hidden">
-                <!-- 表單頂部說明條 -->
-                <div class="bg-campus-50 px-5 sm:px-8 py-4 border-b border-campus-100 flex flex-wrap items-center justify-between gap-2">
-                    <p class="text-sm text-campus-700">
-                        <span class="text-red-500 font-bold mr-1">*</span>表示必填欄位，填寫完畢後可儲存紀錄、複製 LINE 摘要或列印 A4 紙本。
-                    </p>
-                    <span id="editing-indicator" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
-                        目前為檢視/編輯歷史紀錄模式
-                    </span>
-                </div>
-
-                <form id="log-form" class="p-5 sm:p-8 space-y-6" novalidate>
-                    <!-- 第一列：日誌日期 + 天氣 -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <!-- 日誌日期 -->
-                        <div>
-                            <label for="log-date" class="block text-sm font-semibold text-campus-800 mb-2">
-                                日誌日期 <span class="text-red-500">*</span>
-                            </label>
-                            <input type="date" id="log-date" name="logDate" required
-                                class="w-full px-4 py-2.5 rounded-xl border border-campus-200 bg-campus-50/40 text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500 focus:border-campus-500 transition">
-                        </div>
-
-                        <!-- 天氣 -->
-                        <div>
-                            <label for="weather-input" class="block text-sm font-semibold text-campus-800 mb-2">
-                                天氣 <span class="text-red-500">*</span>
-                            </label>
-                            <div class="flex flex-wrap gap-1.5 mb-2" id="weather-tags">
-                                <button type="button" data-weather="晴" class="weather-tag px-3 py-1 rounded-lg text-xs font-medium border border-campus-200 bg-white text-campus-700 hover:bg-campus-100 transition">晴</button>
-                                <button type="button" data-weather="多雲" class="weather-tag px-3 py-1 rounded-lg text-xs font-medium border border-campus-200 bg-white text-campus-700 hover:bg-campus-100 transition">多雲</button>
-                                <button type="button" data-weather="陰" class="weather-tag px-3 py-1 rounded-lg text-xs font-medium border border-campus-200 bg-white text-campus-700 hover:bg-campus-100 transition">陰</button>
-                                <button type="button" data-weather="雨" class="weather-tag px-3 py-1 rounded-lg text-xs font-medium border border-campus-200 bg-white text-campus-700 hover:bg-campus-100 transition">雨</button>
-                                <button type="button" data-weather="雷陣雨" class="weather-tag px-3 py-1 rounded-lg text-xs font-medium border border-campus-200 bg-white text-campus-700 hover:bg-campus-100 transition">雷陣雨</button>
-                            </div>
-                            <input type="text" id="weather-input" name="weather" required placeholder="請點選上方標籤或手動輸入天氣狀況"
-                                class="w-full px-4 py-2.5 rounded-xl border border-campus-200 bg-campus-50/40 text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500 focus:border-campus-500 transition">
-                        </div>
-                    </div>
-
-                    <!-- 第二列：學校值星 + 電話值班 -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <!-- 學校值星 -->
-                        <div>
-                            <label for="duty-school-select" class="block text-sm font-semibold text-campus-800 mb-2">
-                                學校值星 <span class="text-red-500">*</span>
-                            </label>
-                            <select id="duty-school-select" required
-                                class="w-full px-4 py-2.5 rounded-xl border border-campus-200 bg-campus-50/40 text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500 focus:border-campus-500 transition">
-                                <option value="">-- 請選擇值星人員 --</option>
-                            </select>
-                            <input type="text" id="duty-school-other" placeholder="請手動輸入學校值星人員姓名"
-                                class="hidden mt-2 w-full px-4 py-2.5 rounded-xl border border-campus-300 bg-white text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500 transition">
-                        </div>
-
-                        <!-- 電話值班 -->
-                        <div>
-                            <label for="duty-phone-select" class="block text-sm font-semibold text-campus-800 mb-2">
-                                電話值班 <span class="text-red-500">*</span>
-                            </label>
-                            <select id="duty-phone-select" required
-                                class="w-full px-4 py-2.5 rounded-xl border border-campus-200 bg-campus-50/40 text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500 focus:border-campus-500 transition">
-                                <option value="">-- 請選擇電話值班人員 --</option>
-                            </select>
-                            <input type="text" id="duty-phone-other" placeholder="請手動輸入電話值班人員姓名"
-                                class="hidden mt-2 w-full px-4 py-2.5 rounded-xl border border-campus-300 bg-white text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500 transition">
-                        </div>
-                    </div>
-
-                    <!-- 第三列：未到人員(學創人力) -->
-                    <div class="pt-2 border-t border-campus-100">
-                        <label class="block text-sm font-semibold text-campus-800 mb-3">
-                            未到人員(學創人力) <span class="text-red-500">*</span>
-                            <span class="font-normal text-xs text-campus-500 ml-1">（可複選）</span>
-                        </label>
-                        <div class="bg-campus-50/60 border border-campus-200 rounded-xl p-4">
-                            <!-- 全員正常出勤 -->
-                            <label class="inline-flex items-center gap-2.5 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium text-sm cursor-pointer hover:bg-emerald-100 transition mb-3 select-none">
-                                <input type="checkbox" id="absent-all-normal" value="全員正常出勤" checked
-                                    class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-emerald-300">
-                                <span>全員正常出勤</span>
-                            </label>
-                            <!-- 10位校安人員複選清單 -->
-                            <div id="absent-staff-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
-                                <!-- 由 JS 動態產生 -->
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 第四列：上級督導、輔導（育成 / 學安室） -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 border-t border-campus-100">
-                        <!-- 育成 -->
-                        <div class="bg-campus-50/40 border border-campus-200 rounded-xl p-4 space-y-4">
-                            <div>
-                                <span class="block text-sm font-semibold text-campus-800 mb-2">
-                                    上級督導、輔導(人員) - 育成 <span class="text-red-500">*</span>
-                                </span>
-                                <div class="space-y-2">
-                                    <label class="flex items-center gap-2.5 cursor-pointer text-sm text-campus-800 p-2 rounded-lg hover:bg-campus-100/70 transition">
-                                        <input type="radio" name="sup-yucheng-type" value="none" checked
-                                            class="w-4 h-4 text-campus-700 focus:ring-campus-500">
-                                        <span>無查勤電話</span>
-                                    </label>
-                                    <label class="flex items-center gap-2.5 cursor-pointer text-sm text-campus-800 p-2 rounded-lg hover:bg-campus-100/70 transition">
-                                        <input type="radio" name="sup-yucheng-type" value="other"
-                                            class="w-4 h-4 text-campus-700 focus:ring-campus-500">
-                                        <span>其他（請輸入人員姓名/單位）</span>
-                                    </label>
-                                    <input type="text" id="sup-yucheng-other" placeholder="例：○○○ 督導 / 育成中心" disabled
-                                        class="w-full px-3.5 py-2 rounded-lg border border-campus-200 bg-campus-100/60 text-campus-900 text-sm focus:outline-none focus:ring-2 focus:ring-campus-500 disabled:opacity-60 disabled:cursor-not-allowed transition">
-                                </div>
-                            </div>
-                            <div>
-                                <label for="sup-yucheng-time" class="block text-sm font-semibold text-campus-800 mb-1">
-                                    上級督導、輔導(時間) - 育成
-                                    <span id="yucheng-time-hint" class="text-xs font-normal text-campus-500 ml-1">(無查勤電話免填)</span>
-                                </label>
-                                <input type="time" id="sup-yucheng-time" disabled
-                                    class="w-full px-3.5 py-2 rounded-lg border border-campus-200 bg-campus-100/60 text-campus-900 text-sm focus:outline-none focus:ring-2 focus:ring-campus-500 disabled:opacity-60 disabled:cursor-not-allowed transition">
-                            </div>
-                        </div>
-
-                        <!-- 學安室 -->
-                        <div class="bg-campus-50/40 border border-campus-200 rounded-xl p-4 space-y-4">
-                            <div>
-                                <span class="block text-sm font-semibold text-campus-800 mb-2">
-                                    上級督導、輔導(人員) - 學安室 <span class="text-red-500">*</span>
-                                </span>
-                                <div class="space-y-2">
-                                    <label class="flex items-center gap-2.5 cursor-pointer text-sm text-campus-800 p-2 rounded-lg hover:bg-campus-100/70 transition">
-                                        <input type="radio" name="sup-office-type" value="none" checked
-                                            class="w-4 h-4 text-campus-700 focus:ring-campus-500">
-                                        <span>無查勤電話</span>
-                                    </label>
-                                    <label class="flex items-center gap-2.5 cursor-pointer text-sm text-campus-800 p-2 rounded-lg hover:bg-campus-100/70 transition">
-                                        <input type="radio" name="sup-office-type" value="other"
-                                            class="w-4 h-4 text-campus-700 focus:ring-campus-500">
-                                        <span>其他（請輸入人員姓名/單位）</span>
-                                    </label>
-                                    <input type="text" id="sup-office-other" placeholder="例：○○○ 科長 / 學安室" disabled
-                                        class="w-full px-3.5 py-2 rounded-lg border border-campus-200 bg-campus-100/60 text-campus-900 text-sm focus:outline-none focus:ring-2 focus:ring-campus-500 disabled:opacity-60 disabled:cursor-not-allowed transition">
-                                </div>
-                            </div>
-                            <div>
-                                <label for="sup-office-time" class="block text-sm font-semibold text-campus-800 mb-1">
-                                    上級督導、輔導(時間) - 學安室
-                                    <span id="office-time-hint" class="text-xs font-normal text-campus-500 ml-1">(無查勤電話免填)</span>
-                                </label>
-                                <input type="time" id="sup-office-time" disabled
-                                    class="w-full px-3.5 py-2 rounded-lg border border-campus-200 bg-campus-100/60 text-campus-900 text-sm focus:outline-none focus:ring-2 focus:ring-campus-500 disabled:opacity-60 disabled:cursor-not-allowed transition">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 第五列：值勤狀況及處置(含特殊事件) -->
-                    <div class="pt-2 border-t border-campus-100">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                            <label for="duty-status" class="block text-sm font-semibold text-campus-800">
-                                值勤狀況及處置(含特殊事件) <span class="text-red-500">*</span>
-                            </label>
-                            <button type="button" id="fill-normal-status-btn"
-                                class="text-xs px-2.5 py-1 rounded-lg bg-campus-100 text-campus-700 hover:bg-campus-200 transition font-medium">
-                                + 快速帶入「本日校園狀況正常」
-                            </button>
-                        </div>
-                        <textarea id="duty-status" name="dutyStatus" rows="5" required
-                            placeholder="如：本日校園狀況正常，無特殊事件。"
-                            class="w-full px-4 py-3 rounded-xl border border-campus-200 bg-campus-50/40 text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500 focus:border-campus-500 transition leading-relaxed"></textarea>
-                    </div>
-
-                    <!-- 進階設定：串接 Google 試算表 / Apps Script -->
-                    <details class="bg-campus-50/70 border border-campus-200 rounded-xl overflow-hidden group">
-                        <summary class="px-4 py-3 text-sm font-medium text-campus-700 cursor-pointer flex items-center justify-between hover:bg-campus-100/50 transition select-none">
-                            <span class="flex items-center gap-2">
-                                <svg class="w-4 h-4 text-campus-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                </svg>
-                                進階：串接 Google 試算表 / Apps Script 網址（選填）
-                            </span>
-                            <svg class="w-4 h-4 text-campus-500 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
-                            </svg>
-                        </summary>
-                        <div class="px-4 pb-4 pt-2 border-t border-campus-200/70 space-y-2">
-                            <p class="text-xs text-campus-600">
-                                若您有部署 Google Apps Script Web App，請將網址貼於下方。送出日誌時會同步以 <code class="bg-campus-200/60 px-1 rounded">POST JSON</code> 傳送至試算表（網址會自動記憶於本機瀏覽器）。
-                            </p>
-                            <div class="flex flex-col sm:flex-row gap-2">
-                                <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/....../exec"
-                                    class="flex-1 px-3.5 py-2 rounded-lg border border-campus-200 bg-white text-sm text-campus-900 focus:outline-none focus:ring-2 focus:ring-campus-500">
-                                <button type="button" id="save-gas-url-btn" class="px-4 py-2 rounded-lg bg-campus-700 text-white text-sm font-medium hover:bg-campus-800 transition shrink-0">
-                                    記憶網址
-                                </button>
-                            </div>
-                        </div>
-                    </details>
-
-                    <!-- 操作按鈕列 -->
-                    <div class="pt-4 border-t border-campus-200 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-between gap-3">
-                        <div class="flex flex-wrap gap-2.5">
-                            <button type="submit" id="submit-btn"
-                                class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-campus-800 hover:bg-campus-900 text-white font-semibold text-sm shadow-sm hover:shadow transition flex items-center justify-center gap-2">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                                </svg>
-                                儲存並送出日誌
-                            </button>
-                            <button type="button" id="copy-summary-btn"
-                                class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm shadow-sm transition flex items-center justify-center gap-2">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
-                                </svg>
-                                複製文字摘要 (LINE)
-                            </button>
-                        </div>
-                        <div class="flex flex-wrap gap-2.5">
-                            <button type="button" id="print-btn"
-                                class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-white border border-campus-300 hover:bg-campus-50 text-campus-800 font-medium text-sm transition flex items-center justify-center gap-2">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
-                                </svg>
-                                列印 / 存成 PDF
-                            </button>
-                            <button type="button" id="reset-btn"
-                                class="px-4 py-2.5 rounded-xl bg-campus-100 hover:bg-campus-200 text-campus-700 font-medium text-sm transition">
-                                清空重填
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </section>
-
-        <!-- 歷史紀錄分頁 -->
-        <section id="section-history" class="hidden space-y-4">
-            <div class="bg-white rounded-2xl shadow-sm border border-campus-200 overflow-hidden">
-                <div class="px-5 sm:px-6 py-4 bg-campus-50 border-b border-campus-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                        <h2 class="text-lg font-bold text-campus-900">已儲存的校安日誌紀錄</h2>
-                        <p class="text-xs text-campus-500">資料儲存在此瀏覽器本機中，建議定期匯出 Excel (CSV) 備份。</p>
-                    </div>
-                    <button type="button" id="export-csv-btn"
-                        class="px-4 py-2 rounded-xl bg-campus-700 hover:bg-campus-800 text-white text-sm font-medium transition flex items-center justify-center gap-2 self-start sm:self-auto shadow-sm">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                        </svg>
-                        匯出 Excel (CSV)
-                    </button>
-                </div>
-
-                <!-- 紀錄列表容器 -->
-                <div id="history-list" class="divide-y divide-campus-100">
-                    <!-- 由 JS 動態渲染 -->
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <!-- 頁尾 (螢幕顯示) -->
-    <footer class="py-5 text-center text-xs text-campus-500 no-print">
-        校安日誌線上填報系統 &copy; <span id="footer-year"></span> 學安室｜本系統支援離線瀏覽器儲存與 A4 表格列印
-    </footer>
-
-    <!-- ==========================================
-         專屬 A4 列印視圖 (僅在列印 / 存成 PDF 時顯示)
-         ========================================== -->
-    <div id="print-view" class="print-only w-full">
-        <div class="text-center mb-4">
-            <h1 class="text-2xl font-bold tracking-widest mb-1">校安日誌</h1>
-            <p class="text-sm text-gray-700">學安室值勤紀錄表</p>
+    <!-- 填報表單 -->
+    <form id="logForm" class="bg-white rounded-xl shadow-sm p-5 md:p-7 space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- 日誌日期 -->
+        <div>
+          <label for="date" class="block text-sm font-semibold text-slate-700 mb-1.5">日誌日期 <span class="text-red-500">*</span></label>
+          <input type="date" id="date" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
 
-        <table class="print-table">
-            <tbody>
-                <tr>
-                    <th>日誌日期</th>
-                    <td id="p-date"></td>
-                </tr>
-                <tr>
-                    <th>天氣</th>
-                    <td id="p-weather"></td>
-                </tr>
-                <tr>
-                    <th>學校值星</th>
-                    <td id="p-duty-school"></td>
-                </tr>
-                <tr>
-                    <th>電話值班</th>
-                    <td id="p-duty-phone"></td>
-                </tr>
-                <tr>
-                    <th>未到人員(學創人力)</th>
-                    <td id="p-absent"></td>
-                </tr>
-                <tr>
-                    <th>上級督導、輔導(育成)</th>
-                    <td id="p-sup-yucheng"></td>
-                </tr>
-                <tr>
-                    <th>上級督導、輔導(學安室)</th>
-                    <td id="p-sup-office"></td>
-                </tr>
-                <tr>
-                    <th style="height: 220px;">值勤狀況及處置<br>(含特殊事件)</th>
-                    <td id="p-status" style="white-space: pre-wrap;"></td>
-                </tr>
-            </tbody>
-        </table>
-
-        <!-- 簽章欄 -->
-        <table class="print-table" style="margin-top: 24px;">
-            <tbody>
-                <tr>
-                    <th style="width: 25%; text-align: center;">值星人員簽章</th>
-                    <th style="width: 25%; text-align: center;">電話值班簽章</th>
-                    <th style="width: 25%; text-align: center;">單位主管 / 主任</th>
-                    <th style="width: 25%; text-align: center;">校長批示</th>
-                </tr>
-                <tr>
-                    <td style="height: 75px;"></td>
-                    <td style="height: 75px;"></td>
-                    <td style="height: 75px;"></td>
-                    <td style="height: 75px;"></td>
-                </tr>
-            </tbody>
-        </table>
-
-        <div class="mt-4 text-right text-xs text-gray-600">
-            列印時間：<span id="p-print-time"></span>
+        <!-- 天氣 -->
+        <div>
+          <label for="weather" class="block text-sm font-semibold text-slate-700 mb-1.5">天氣 <span class="text-red-500">*</span></label>
+          <select id="weather" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+            <option value="">請選擇天氣</option>
+            <option value="晴">晴</option>
+            <option value="多雲">多雲</option>
+            <option value="陰">陰</option>
+            <option value="雨">雨</option>
+            <option value="豪雨">豪雨</option>
+          </select>
         </div>
-    </div>
 
-    <script>
-        // ==========================================
-        // 1. 常數與初始資料設定
-        // ==========================================
-        const STAFF_LIST = [
-            "鍾榮順 校安",
-            "余大維 校安",
-            "林俊緯 校安",
-            "黃孝澤 校安",
-            "鄭宇翔 校安",
-            "余明霖 校安",
-            "賴宣宇 校安",
-            "陳琇眞 校安",
-            "吳中平 校安",
-            "闕君倪 校安"
-        ];
+        <!-- 學校值星 -->
+        <div>
+          <label for="dutyOfficer" class="block text-sm font-semibold text-slate-700 mb-1.5">學校值星 <span class="text-red-500">*</span></label>
+          <select id="dutyOfficer" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+            <option value="">請選擇學校值星</option>
+          </select>
+        </div>
 
-        const STORAGE_KEY_LOGS = "campus_safety_logs_v1";
-        const STORAGE_KEY_GAS_URL = "campus_safety_gas_url_v1";
+        <!-- 電話值班 -->
+        <div>
+          <label for="phoneDuty" class="block text-sm font-semibold text-slate-700 mb-1.5">電話值班 <span class="text-red-500">*</span></label>
+          <select id="phoneDuty" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+            <option value="">請選擇電話值班</option>
+          </select>
+        </div>
+      </div>
 
-        let currentEditingId = null;
+      <!-- 未到人員(學創人力) -->
+      <div class="border-t border-slate-200 pt-5">
+        <label class="block text-sm font-semibold text-slate-700 mb-2">未到人員(學創人力) <span class="text-red-500">*</span></label>
+        <div class="mb-3">
+          <label class="inline-flex items-center gap-2 cursor-pointer bg-blue-50 border border-blue-200 text-blue-800 px-3.5 py-2 rounded-lg text-sm font-medium">
+            <input type="checkbox" id="allPresent" checked class="w-4 h-4 accent-blue-600">
+            <span>全員正常出勤</span>
+          </label>
+        </div>
+        <div id="staffCheckboxes" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5"></div>
+      </div>
 
-        // ==========================================
-        // 2. DOM 元素參照
-        // ==========================================
-        const form = document.getElementById("log-form");
-        const logDateInput = document.getElementById("log-date");
-        const weatherInput = document.getElementById("weather-input");
-        const weatherTags = document.querySelectorAll(".weather-tag");
+      <!-- 上級督導、輔導-育成 -->
+      <div class="border-t border-slate-200 pt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-2">上級督導、輔導(人員)-育成 <span class="text-red-500">*</span></label>
+          <div class="space-y-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm">
+              <input type="radio" name="ycType" value="無查勤電話" checked class="w-4 h-4 accent-blue-600" onchange="toggleSupervisorInput('yc')">
+              <span>無查勤電話</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-sm shrink-0">
+                <input type="radio" name="ycType" value="其他" class="w-4 h-4 accent-blue-600" onchange="toggleSupervisorInput('yc')">
+                <span>其他：</span>
+              </label>
+              <input type="text" id="ycOther" disabled placeholder="請輸入督導/輔導人員" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
+        </div>
+        <div>
+          <label for="timeYucheng" class="block text-sm font-semibold text-slate-700 mb-1.5">上級督導、輔導(時間)-育成</label>
+          <input type="time" id="timeYucheng" disabled class="w-full rounded-lg border border-slate-300 px-3.5 py-2 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+      </div>
 
-        const dutySchoolSelect = document.getElementById("duty-school-select");
-        const dutySchoolOther = document.getElementById("duty-school-other");
-        const dutyPhoneSelect = document.getElementById("duty-phone-select");
-        const dutyPhoneOther = document.getElementById("duty-phone-other");
+      <!-- 上級督導、輔導-學安室 -->
+      <div class="border-t border-slate-200 pt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 mb-2">上級督導、輔導(人員)-學安室 <span class="text-red-500">*</span></label>
+          <div class="space-y-2">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm">
+              <input type="radio" name="saType" value="無查勤電話" checked class="w-4 h-4 accent-blue-600" onchange="toggleSupervisorInput('sa')">
+              <span>無查勤電話</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <label class="inline-flex items-center gap-2 cursor-pointer text-sm shrink-0">
+                <input type="radio" name="saType" value="其他" class="w-4 h-4 accent-blue-600" onchange="toggleSupervisorInput('sa')">
+                <span>其他：</span>
+              </label>
+              <input type="text" id="saOther" disabled placeholder="請輸入督導/輔導人員" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
+        </div>
+        <div>
+          <label for="timeSafety" class="block text-sm font-semibold text-slate-700 mb-1.5">上級督導、輔導(時間)-學安室</label>
+          <input type="time" id="timeSafety" disabled class="w-full rounded-lg border border-slate-300 px-3.5 py-2 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+      </div>
 
-        const absentAllNormal = document.getElementById("absent-all-normal");
-        const absentStaffGrid = document.getElementById("absent-staff-grid");
+      <!-- 值勤狀況及處置 -->
+      <div class="border-t border-slate-200 pt-5">
+        <label for="notes" class="block text-sm font-semibold text-slate-700 mb-1.5">值勤狀況及處置(含特殊事件) <span class="text-red-500">*</span></label>
+        <textarea id="notes" rows="4" required placeholder="請填寫今日值勤狀況、巡查情形或特殊事件處置紀錄..." class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+      </div>
 
-        const supYuchengRadios = document.querySelectorAll('input[name="sup-yucheng-type"]');
-        const supYuchengOther = document.getElementById("sup-yucheng-other");
-        const supYuchengTime = document.getElementById("sup-yucheng-time");
-        const yuchengTimeHint = document.getElementById("yucheng-time-hint");
+      <!-- 送出按鈕與狀態 -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-3 pt-2">
+        <button type="submit" id="submitBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-lg shadow transition disabled:opacity-60 disabled:cursor-not-allowed">
+          送出並寫入雲端試算表
+        </button>
+        <button type="button" onclick="resetForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium px-5 py-3 rounded-lg transition">
+          重設表單
+        </button>
+        <span id="statusMsg" class="text-sm font-medium ml-1"></span>
+      </div>
+    </form>
 
-        const supOfficeRadios = document.querySelectorAll('input[name="sup-office-type"]');
-        const supOfficeOther = document.getElementById("sup-office-other");
-        const supOfficeTime = document.getElementById("sup-office-time");
-        const officeTimeHint = document.getElementById("office-time-hint");
+    <!-- 本機歷史紀錄 -->
+    <section class="bg-white rounded-xl shadow-sm p-5 md:p-6 mt-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-lg font-bold text-slate-800">本機填報紀錄</h2>
+        <div class="flex gap-2">
+          <button type="button" onclick="exportCSV()" class="text-sm bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg transition">匯出 CSV</button>
+          <button type="button" onclick="clearHistory()" class="text-sm bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg transition">清除本機紀錄</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm border-collapse">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 text-left">
+              <th class="p-2.5 border border-slate-200 whitespace-nowrap">日期</th>
+              <th class="p-2.5 border border-slate-200 whitespace-nowrap">天氣</th>
+              <th class="p-2.5 border border-slate-200 whitespace-nowrap">學校值星</th>
+              <th class="p-2.5 border border-slate-200 whitespace-nowrap">電話值班</th>
+              <th class="p-2.5 border border-slate-200 whitespace-nowrap">未到人員</th>
+              <th class="p-2.5 border border-slate-200 min-w-[200px]">值勤狀況及處置</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="6" class="p-4 text-center text-slate-400 border border-slate-200">尚無填報紀錄</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 
-        const dutyStatusInput = document.getElementById("duty-status");
-        const fillNormalStatusBtn = document.getElementById("fill-normal-status-btn");
+  <!-- A4 列印專屬版面 -->
+  <div class="print-only p-6">
+    <h1 style="text-align:center; font-size:22px; font-weight:bold; letter-spacing:2px; margin-bottom:16px;">校安日誌</h1>
+    <table class="print-table">
+      <tr><th>日誌日期</th><td id="p-date"></td></tr>
+      <tr><th>天氣</th><td id="p-weather"></td></tr>
+      <tr><th>學校值星</th><td id="p-dutyOfficer"></td></tr>
+      <tr><th>電話值班</th><td id="p-phoneDuty"></td></tr>
+      <tr><th>未到人員(學創人力)</th><td id="p-absent"></td></tr>
+      <tr><th>上級督導、輔導(人員/時間)-育成</th><td id="p-yc"></td></tr>
+      <tr><th>上級督導、輔導(人員/時間)-學安室</th><td id="p-sa"></td></tr>
+      <tr><th>值勤狀況及處置(含特殊事件)</th><td id="p-notes" style="white-space:pre-wrap; min-height:120px;"></td></tr>
+    </table>
+  </div>
 
-        const gasUrlInput = document.getElementById("gas-url-input");
-        const saveGasUrlBtn = document.getElementById("save-gas-url-btn");
+  <script>
+    // 已直接寫入您的 Google Apps Script 部署網址
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbyDZ1XIuGURBHwU8EA4syn3K54_baMhqM3GQRpRzExNvKknkyHIJtnW6TGoneuELdK4yQ/exec";
 
-        const copySummaryBtn = document.getElementById("copy-summary-btn");
-        const printBtn = document.getElementById("print-btn");
-        const resetBtn = document.getElementById("reset-btn");
-        const editingIndicator = document.getElementById("editing-indicator");
+    const STAFF_LIST = [
+      "鍾榮順 校安",
+      "余大維 校安",
+      "林俊緯 校安",
+      "黃孝澤 校安",
+      "鄭宇翔 校安",
+      "余明霖 校安",
+      "賴宣宇 校安",
+      "陳琇眞 校安",
+      "吳中平 校安",
+      "闕君倪 校安"
+    ];
 
-        // 頁籤與歷史紀錄
-        const tabFormBtn = document.getElementById("tab-form-btn");
-        const tabHistoryBtn = document.getElementById("tab-history-btn");
-        const sectionForm = document.getElementById("section-form");
-        const sectionHistory = document.getElementById("section-history");
-        const historyCountBadge = document.getElementById("history-count-badge");
-        const historyList = document.getElementById("history-list");
-        const exportCsvBtn = document.getElementById("export-csv-btn");
+    const STORAGE_KEY = "campus_safety_logs_v1";
 
-        // ==========================================
-        // 3. 通用 UI 工具 (Toast 通知、自訂 Confirm)
-        // ==========================================
-        function showToast(message, type = "success") {
-            const container = document.getElementById("toast-container");
-            const toast = document.createElement("div");
-            const bgColors = {
-                success: "bg-emerald-600 text-white",
-                error: "bg-red-600 text-white",
-                info: "bg-campus-800 text-white"
-            };
-            toast.className = `px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transform transition-all duration-300 translate-x-full opacity-0 ${bgColors[type] || bgColors.info}`;
-            toast.textContent = message;
-            container.appendChild(toast);
+    // 初始化
+    document.addEventListener("DOMContentLoaded", () => {
+      // 預設今日日期
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, "0");
+      const dd = String(today.getDate()).padStart(2, "0");
+      document.getElementById("date").value = `${yyyy}-${mm}-${dd}`;
 
-            requestAnimationFrame(() => {
-                toast.classList.remove("translate-x-full", "opacity-0");
-            });
+      // 產生下拉選單與勾選框
+      const dutySelect = document.getElementById("dutyOfficer");
+      const phoneSelect = document.getElementById("phoneDuty");
+      const checkboxContainer = document.getElementById("staffCheckboxes");
 
-            setTimeout(() => {
-                toast.classList.add("translate-x-full", "opacity-0");
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
+      STAFF_LIST.forEach(name => {
+        const opt1 = new Option(name, name);
+        const opt2 = new Option(name, name);
+        dutySelect.add(opt1);
+        phoneSelect.add(opt2);
+
+        const label = document.createElement("label");
+        label.className = "inline-flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-sm cursor-pointer hover:bg-slate-100";
+        label.innerHTML = `<input type="checkbox" name="absentStaff" value="${name}" class="w-4 h-4 accent-blue-600"><span>${name}</span>`;
+        checkboxContainer.appendChild(label);
+      });
+
+      // 全員正常出勤與個別勾選互斥邏輯
+      const allPresent = document.getElementById("allPresent");
+      const staffBoxes = document.querySelectorAll('input[name="absentStaff"]');
+
+      allPresent.addEventListener("change", () => {
+        if (allPresent.checked) {
+          staffBoxes.forEach(cb => cb.checked = false);
         }
+      });
 
-        function showConfirmModal(title, message) {
-            return new Promise((resolve) => {
-                const modal = document.getElementById("confirm-modal");
-                document.getElementById("confirm-title").textContent = title;
-                document.getElementById("confirm-message").textContent = message;
-                const cancelBtn = document.getElementById("confirm-cancel-btn");
-                const okBtn = document.getElementById("confirm-ok-btn");
+      staffBoxes.forEach(cb => {
+        cb.addEventListener("change", () => {
+          const anyChecked = Array.from(staffBoxes).some(box => box.checked);
+          allPresent.checked = !anyChecked;
+        });
+      });
 
-                modal.classList.remove("hidden");
-                modal.classList.add("flex");
+      // 綁定列印前更新
+      window.addEventListener("beforeprint", updatePrintView);
 
-                const cleanup = (result) => {
-                    modal.classList.add("hidden");
-                    modal.classList.remove("flex");
-                    cancelBtn.removeEventListener("click", onCancel);
-                    okBtn.removeEventListener("click", onOk);
-                    resolve(result);
-                };
+      // 載入歷史紀錄
+      renderHistory();
+    });
 
-                const onCancel = () => cleanup(false);
-                const onOk = () => cleanup(true);
+    function toggleSupervisorInput(prefix) {
+      const selected = document.querySelector(`input[name="${prefix}Type"]:checked`).value;
+      const otherInput = document.getElementById(`${prefix}Other`);
+      const timeInput = document.getElementById(prefix === "yc" ? "timeYucheng" : "timeSafety");
+      const isOther = selected === "其他";
+      otherInput.disabled = !isOther;
+      timeInput.disabled = !isOther;
+      if (!isOther) {
+        otherInput.value = "";
+        timeInput.value = "";
+      }
+    }
 
-                cancelBtn.addEventListener("click", onCancel);
-                okBtn.addEventListener("click", onOk);
-            });
-        }
+    function collectPayload() {
+      const allPresent = document.getElementById("allPresent").checked;
+      const selectedAbsent = Array.from(document.querySelectorAll('input[name="absentStaff"]:checked')).map(el => el.value);
+      const absentText = allPresent || selectedAbsent.length === 0 ? "全員正常出勤" : selectedAbsent.join("、");
 
-        // 複製文字到剪貼簿 (相容 iframe 環境)
-        function copyToClipboard(text, successMsg = "已複製到剪貼簿") {
-            const textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.left = "-9999px";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            try {
-                const ok = document.execCommand("copy");
-                if (ok) {
-                    showToast(successMsg, "success");
-                } else {
-                    showToast("複製失敗，請手動選取複製", "error");
-                }
-            } catch (err) {
-                showToast("複製失敗，瀏覽器不支援自動複製", "error");
-            }
-            document.body.removeChild(textArea);
-        }
+      const ycType = document.querySelector('input[name="ycType"]:checked').value;
+      const supervisorYucheng = ycType === "其他" ? (document.getElementById("ycOther").value.trim() || "其他") : "無查勤電話";
+      const timeYucheng = ycType === "其他" ? document.getElementById("timeYucheng").value : "";
 
-        // 取得今日日期 YYYY-MM-DD
-        function getTodayString() {
-            const now = new Date();
-            const y = now.getFullYear();
-            const m = String(now.getMonth() + 1).padStart(2, "0");
-            const d = String(now.getDate()).padStart(2, "0");
-            return `${y}-${m}-${d}`;
-        }
+      const saType = document.querySelector('input[name="saType"]:checked').value;
+      const supervisorSafety = saType === "其他" ? (document.getElementById("saOther").value.trim() || "其他") : "無查勤電話";
+      const timeSafety = saType === "其他" ? document.getElementById("timeSafety").value : "";
 
-        // ==========================================
-        // 4. 初始化選項與介面事件
-        // ==========================================
-        function initUI() {
-            document.getElementById("footer-year").textContent = new Date().getFullYear();
-            logDateInput.value = getTodayString();
+      return {
+        date: document.getElementById("date").value,
+        weather: document.getElementById("weather").value,
+        dutyOfficer: document.getElementById("dutyOfficer").value,
+        phoneDuty: document.getElementById("phoneDuty").value,
+        absent: absentText,
+        supervisorYucheng,
+        timeYucheng,
+        supervisorSafety,
+        timeSafety,
+        notes: document.getElementById("notes").value.trim()
+      };
+    }
 
-            // 載入記憶的 GAS URL
-            const savedGasUrl = localStorage.getItem(STORAGE_KEY_GAS_URL);
-            if (savedGasUrl) {
-                gasUrlInput.value = savedGasUrl;
-            }
+    function updatePrintView() {
+      const p = collectPayload();
+      document.getElementById("p-date").textContent = p.date;
+      document.getElementById("p-weather").textContent = p.weather;
+      document.getElementById("p-dutyOfficer").textContent = p.dutyOfficer;
+      document.getElementById("p-phoneDuty").textContent = p.phoneDuty;
+      document.getElementById("p-absent").textContent = p.absent;
+      document.getElementById("p-yc").textContent = p.timeYucheng ? `${p.supervisorYucheng} (${p.timeYucheng})` : p.supervisorYucheng;
+      document.getElementById("p-sa").textContent = p.timeSafety ? `${p.supervisorSafety} (${p.timeSafety})` : p.supervisorSafety;
+      document.getElementById("p-notes").textContent = p.notes;
+    }
 
-            // 填入下拉選單 (學校值星、電話值班)
-            const populateSelect = (selectEl) => {
-                STAFF_LIST.forEach(name => {
-                    const opt = document.createElement("option");
-                    opt.value = name;
-                    opt.textContent = name;
-                    selectEl.appendChild(opt);
-                });
-                const otherOpt = document.createElement("option");
-                otherOpt.value = "__OTHER__";
-                otherOpt.textContent = "其他 / 手動輸入";
-                selectEl.appendChild(otherOpt);
-            };
-            populateSelect(dutySchoolSelect);
-            populateSelect(dutyPhoneSelect);
+    // 送出表單至 Google Apps Script
+    document.getElementById("logForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById("submitBtn");
+      const statusMsg = document.getElementById("statusMsg");
+      const payload = collectPayload();
 
-            // 產生未到人員核取方塊
-            absentStaffGrid.innerHTML = "";
-            STAFF_LIST.forEach((name, idx) => {
-                const label = document.createElement("label");
-                label.className = "flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-campus-200 text-sm text-campus-800 cursor-pointer hover:bg-campus-100/60 transition select-none";
-                label.innerHTML = `
-                    <input type="checkbox" class="absent-staff-cb w-4 h-4 rounded text-campus-700 focus:ring-campus-500 border-campus-300" value="${name}" id="absent-cb-${idx}">
-                    <span class="truncate">${name}</span>
-                `;
-                absentStaffGrid.appendChild(label);
-            });
+      if (document.querySelector('input[name="ycType"]:checked').value === "其他" && !document.getElementById("ycOther").value.trim()) {
+        statusMsg.className = "text-sm font-medium ml-1 text-red-600";
+        statusMsg.textContent = "請填寫育成督導/輔導人員姓名";
+        return;
+      }
+      if (document.querySelector('input[name="saType"]:checked').value === "其他" && !document.getElementById("saOther").value.trim()) {
+        statusMsg.className = "text-sm font-medium ml-1 text-red-600";
+        statusMsg.textContent = "請填寫學安室督導/輔導人員姓名";
+        return;
+      }
 
-            // 綁定未到人員互斥邏輯
-            const staffCheckboxes = document.querySelectorAll(".absent-staff-cb");
-            absentAllNormal.addEventListener("change", () => {
-                if (absentAllNormal.checked) {
-                    staffCheckboxes.forEach(cb => cb.checked = false);
-                }
-            });
-            staffCheckboxes.forEach(cb => {
-                cb.addEventListener("change", () => {
-                    if (cb.checked) {
-                        absentAllNormal.checked = false;
-                    } else {
-                        const anyChecked = Array.from(staffCheckboxes).some(item => item.checked);
-                        if (!anyChecked) {
-                            absentAllNormal.checked = true;
-                        }
-                    }
-                });
-            });
+      submitBtn.disabled = true;
+      submitBtn.textContent = "傳送至雲端中...";
+      statusMsg.className = "text-sm font-medium ml-1 text-blue-600";
+      statusMsg.textContent = "正在寫入 Google 試算表...";
 
-            // 天氣標籤快速點選
-            weatherTags.forEach(btn => {
-                btn.addEventListener("click", () => {
-                    weatherInput.value = btn.dataset.weather;
-                    weatherTags.forEach(b => b.classList.remove("bg-campus-700", "text-white", "border-campus-700"));
-                    btn.classList.add("bg-campus-700", "text-white", "border-campus-700");
-                });
-            });
-
-            // 下拉選單「其他/手動輸入」切換
-            const bindOtherToggle = (selectEl, otherInputEl) => {
-                selectEl.addEventListener("change", () => {
-                    if (selectEl.value === "__OTHER__") {
-                        otherInputEl.classList.remove("hidden");
-                        otherInputEl.focus();
-                    } else {
-                        otherInputEl.classList.add("hidden");
-                        otherInputEl.value = "";
-                    }
-                });
-            };
-            bindOtherToggle(dutySchoolSelect, dutySchoolOther);
-            bindOtherToggle(dutyPhoneSelect, dutyPhoneOther);
-
-            // 上級督導單選與時間欄位連動
-            const bindSupervisorToggle = (radios, otherInput, timeInput, hintEl) => {
-                radios.forEach(radio => {
-                    radio.addEventListener("change", () => {
-                        const isOther = radio.value === "other" && radio.checked;
-                        otherInput.disabled = !isOther;
-                        timeInput.disabled = !isOther;
-                        if (isOther) {
-                            otherInput.classList.remove("bg-campus-100/60");
-                            otherInput.classList.add("bg-white");
-                            timeInput.classList.remove("bg-campus-100/60");
-                            timeInput.classList.add("bg-white");
-                            hintEl.textContent = "(選填)";
-                            otherInput.focus();
-                        } else {
-                            otherInput.classList.add("bg-campus-100/60");
-                            otherInput.classList.remove("bg-white");
-                            timeInput.classList.add("bg-campus-100/60");
-                            timeInput.classList.remove("bg-white");
-                            otherInput.value = "";
-                            timeInput.value = "";
-                            hintEl.textContent = "(無查勤電話免填)";
-                        }
-                    });
-                });
-            };
-            bindSupervisorToggle(supYuchengRadios, supYuchengOther, supYuchengTime, yuchengTimeHint);
-            bindSupervisorToggle(supOfficeRadios, supOfficeOther, supOfficeTime, officeTimeHint);
-
-            // 快速帶入正常狀況
-            fillNormalStatusBtn.addEventListener("click", () => {
-                dutyStatusInput.value = "本日校園狀況正常，無特殊事件。";
-                dutyStatusInput.focus();
-            });
-
-            // 記憶 GAS URL
-            saveGasUrlBtn.addEventListener("click", () => {
-                const url = gasUrlInput.value.trim();
-                localStorage.setItem(STORAGE_KEY_GAS_URL, url);
-                showToast(url ? "已記憶 Google Apps Script 網址" : "已清除串接網址", "info");
-            });
-
-            // 頁籤切換
-            tabFormBtn.addEventListener("click", () => switchTab("form"));
-            tabHistoryBtn.addEventListener("click", () => switchTab("history"));
-
-            renderHistory();
-        }
-
-        function switchTab(tab) {
-            if (tab === "form") {
-                sectionForm.classList.remove("hidden");
-                sectionHistory.classList.add("hidden");
-                tabFormBtn.className = "px-4 py-2 rounded-lg text-sm font-medium transition bg-white text-campus-900 shadow-sm";
-                tabHistoryBtn.className = "px-4 py-2 rounded-lg text-sm font-medium transition text-campus-200 hover:text-white flex items-center gap-1.5";
-            } else {
-                sectionForm.classList.add("hidden");
-                sectionHistory.classList.remove("hidden");
-                tabHistoryBtn.className = "px-4 py-2 rounded-lg text-sm font-medium transition bg-white text-campus-900 shadow-sm flex items-center gap-1.5";
-                tabFormBtn.className = "px-4 py-2 rounded-lg text-sm font-medium transition text-campus-200 hover:text-white";
-                renderHistory();
-            }
-        }
-
-        // ==========================================
-        // 5. 表單資料讀取、驗證與格式化
-        // ==========================================
-        function getFormData() {
-            const dutySchool = dutySchoolSelect.value === "__OTHER__"
-                ? dutySchoolOther.value.trim()
-                : dutySchoolSelect.value;
-
-            const dutyPhone = dutyPhoneSelect.value === "__OTHER__"
-                ? dutyPhoneOther.value.trim()
-                : dutyPhoneSelect.value;
-
-            let absentList = [];
-            if (absentAllNormal.checked) {
-                absentList = ["全員正常出勤"];
-            } else {
-                document.querySelectorAll(".absent-staff-cb:checked").forEach(cb => {
-                    absentList.push(cb.value);
-                });
-            }
-
-            const yuchengType = document.querySelector('input[name="sup-yucheng-type"]:checked').value;
-            const supYuchengPerson = yuchengType === "none" ? "無查勤電話" : supYuchengOther.value.trim();
-            const supYuchengTimeVal = yuchengType === "none" ? "" : supYuchengTime.value;
-
-            const officeType = document.querySelector('input[name="sup-office-type"]:checked').value;
-            const supOfficePerson = officeType === "none" ? "無查勤電話" : supOfficeOther.value.trim();
-            const supOfficeTimeVal = officeType === "none" ? "" : supOfficeTime.value;
-
-            return {
-                id: currentEditingId || `log_${Date.now()}`,
-                createdAt: new Date().toISOString(),
-                logDate: logDateInput.value,
-                weather: weatherInput.value.trim(),
-                dutySchool,
-                dutyPhone,
-                absentList,
-                yuchengType,
-                supYuchengPerson,
-                supYuchengTime: supYuchengTimeVal,
-                officeType,
-                supOfficePerson,
-                supOfficeTime: supOfficeTimeVal,
-                dutyStatus: dutyStatusInput.value.trim()
-            };
-        }
-
-        function validateFormData(data) {
-            if (!data.logDate) return "請選擇「日誌日期」";
-            if (!data.weather) return "請填寫或點選「天氣」";
-            if (!data.dutySchool) return "請選擇或輸入「學校值星」人員";
-            if (!data.dutyPhone) return "請選擇或輸入「電話值班」人員";
-            if (!data.absentList || data.absentList.length === 0) return "請勾選「未到人員(學創人力)」";
-            if (data.yuchengType === "other" && !data.supYuchengPerson) return "請輸入「上級督導、輔導(人員)-育成」姓名或單位";
-            if (data.officeType === "other" && !data.supOfficePerson) return "請輸入「上級督導、輔導(人員)-學安室」姓名或單位";
-            if (!data.dutyStatus) return "請填寫「值勤狀況及處置(含特殊事件)」";
-            return null;
-        }
-
-        function formatSummaryText(data) {
-            const yuchengText = data.supYuchengPerson === "無查勤電話"
-                ? "無查勤電話"
-                : `${data.supYuchengPerson}${data.supYuchengTime ? ` (${data.supYuchengTime})` : ""}`;
-            const officeText = data.supOfficePerson === "無查勤電話"
-                ? "無查勤電話"
-                : `${data.supOfficePerson}${data.supOfficeTime ? ` (${data.supOfficeTime})` : ""}`;
-
-            return [
-                `【校安日誌】`,
-                `日期：${data.logDate}`,
-                `天氣：${data.weather}`,
-                `學校值星：${data.dutySchool}`,
-                `電話值班：${data.dutyPhone}`,
-                `未到人員(學創人力)：${data.absentList.join("、")}`,
-                `上級督導-育成：${yuchengText}`,
-                `上級督導-學安室：${officeText}`,
-                `值勤狀況及處置：`,
-                `${data.dutyStatus}`
-            ].join("\n");
-        }
-
-        // ==========================================
-        // 6. 儲存、同步與歷史紀錄管理
-        // ==========================================
-        function loadLogs() {
-            try {
-                return JSON.parse(localStorage.getItem(STORAGE_KEY_LOGS) || "[]");
-            } catch {
-                return [];
-            }
-        }
-
-        function saveLogs(logs) {
-            localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(logs));
-            historyCountBadge.textContent = logs.length;
-        }
-
-        form.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const data = getFormData();
-            const errorMsg = validateFormData(data);
-            if (errorMsg) {
-                showToast(errorMsg, "error");
-                return;
-            }
-
-            // 儲存至 localStorage
-            const logs = loadLogs();
-            const existingIndex = logs.findIndex(item => item.id === data.id);
-            if (existingIndex >= 0) {
-                logs[existingIndex] = data;
-            } else {
-                logs.unshift(data);
-            }
-            // 依日期新到舊排序
-            logs.sort((a, b) => (b.logDate || "").localeCompare(a.logDate || ""));
-            saveLogs(logs);
-
-            // 若有填寫 GAS 網址則同步 POST JSON
-            const gasUrl = gasUrlInput.value.trim();
-            if (gasUrl) {
-                const submitBtn = document.getElementById("submit-btn");
-                const originalText = submitBtn.innerHTML;
-                submitBtn.disabled = true;
-                submitBtn.textContent = "同步傳送中...";
-                try {
-                    await fetch(gasUrl, {
-                        method: "POST",
-                        mode: "no-cors",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(data)
-                    });
-                    showToast("日誌已儲存，並已送出至 Google 試算表！", "success");
-                } catch (err) {
-                    showToast("日誌已存於本機，但傳送至 Google 試算表失敗", "error");
-                } finally {
-                    submitBtn.disabled = false;
-                    submitBtn.innerHTML = originalText;
-                }
-            } else {
-                showToast(existingIndex >= 0 ? "已更新該筆校安日誌！" : "校安日誌已成功儲存！", "success");
-            }
-
-            currentEditingId = null;
-            editingIndicator.classList.add("hidden");
-            renderHistory();
+      try {
+        await fetch(GAS_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
         });
 
-        // 複製文字摘要
-        copySummaryBtn.addEventListener("click", () => {
-            const data = getFormData();
-            const errorMsg = validateFormData(data);
-            if (errorMsg) {
-                showToast(errorMsg, "error");
-                return;
-            }
-            copyToClipboard(formatSummaryText(data), "已複製 LINE 回報文字摘要！");
-        });
+        saveToLocal(payload);
+        renderHistory();
+        updatePrintView();
 
-        // 列印 / 存成 PDF
-        printBtn.addEventListener("click", () => {
-            const data = getFormData();
-            document.getElementById("p-date").textContent = data.logDate || "未填寫";
-            document.getElementById("p-weather").textContent = data.weather || "未填寫";
-            document.getElementById("p-duty-school").textContent = data.dutySchool || "未填寫";
-            document.getElementById("p-duty-phone").textContent = data.dutyPhone || "未填寫";
-            document.getElementById("p-absent").textContent = data.absentList.length ? data.absentList.join("、") : "未填寫";
+        statusMsg.className = "text-sm font-medium ml-1 text-emerald-600";
+        statusMsg.textContent = "已送出至雲端試算表，並儲存至本機紀錄！";
+      } catch (err) {
+        statusMsg.className = "text-sm font-medium ml-1 text-red-600";
+        statusMsg.textContent = "傳送失敗，請檢查網路連線後再試。";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "送出並寫入雲端試算表";
+      }
+    });
 
-            document.getElementById("p-sup-yucheng").textContent = data.supYuchengPerson === "無查勤電話"
-                ? "無查勤電話"
-                : `${data.supYuchengPerson || "未填寫"}${data.supYuchengTime ? `（時間：${data.supYuchengTime}）` : ""}`;
+    function saveToLocal(record) {
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      list.unshift(record);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
 
-            document.getElementById("p-sup-office").textContent = data.supOfficePerson === "無查勤電話"
-                ? "無查勤電話"
-                : `${data.supOfficePerson || "未填寫"}${data.supOfficeTime ? `（時間：${data.supOfficeTime}）` : ""}`;
+    function renderHistory() {
+      const tbody = document.getElementById("historyBody");
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-slate-400 border border-slate-200">尚無填報紀錄</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(item => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.date)}</td>
+          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.weather)}</td>
+          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.dutyOfficer)}</td>
+          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.phoneDuty)}</td>
+          <td class="p-2.5 border border-slate-200 whitespace-nowrap">${escapeHtml(item.absent)}</td>
+          <td class="p-2.5 border border-slate-200 whitespace-pre-wrap">${escapeHtml(item.notes)}</td>
+        </tr>
+      `).join("");
+    }
 
-            document.getElementById("p-status").textContent = data.dutyStatus || "";
-            document.getElementById("p-print-time").textContent = new Date().toLocaleString("zh-TW");
+    function copyLineSummary() {
+      const p = collectPayload();
+      const ycStr = p.timeYucheng ? `${p.supervisorYucheng} (${p.timeYucheng})` : p.supervisorYucheng;
+      const saStr = p.timeSafety ? `${p.supervisorSafety} (${p.timeSafety})` : p.supervisorSafety;
+      const text = [
+        `【校安日誌】${p.date || ""}`,
+        `天氣：${p.weather || ""}`,
+        `學校值星：${p.dutyOfficer || ""}`,
+        `電話值班：${p.phoneDuty || ""}`,
+        `未到人員：${p.absent}`,
+        `上級督導(育成)：${ycStr}`,
+        `上級督導(學安室)：${saStr}`,
+        `值勤狀況及處置：`,
+        `${p.notes || "（未填寫）"}`
+      ].join("\n");
 
-            window.print();
-        });
+      navigator.clipboard.writeText(text).then(() => {
+        const statusMsg = document.getElementById("statusMsg");
+        statusMsg.className = "text-sm font-medium ml-1 text-emerald-600";
+        statusMsg.textContent = "已複製 LINE 摘要到剪貼簿！";
+      }).catch(() => {
+        alert("複製失敗，請手動複製。");
+      });
+    }
 
-        // 清空重填
-        function resetForm() {
-            form.reset();
-            currentEditingId = null;
-            editingIndicator.classList.add("hidden");
-            logDateInput.value = getTodayString();
-            weatherTags.forEach(b => b.classList.remove("bg-campus-700", "text-white", "border-campus-700"));
-            dutySchoolOther.classList.add("hidden");
-            dutyPhoneOther.classList.add("hidden");
-            absentAllNormal.checked = true;
-            document.querySelectorAll(".absent-staff-cb").forEach(cb => cb.checked = false);
+    function exportCSV() {
+      const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      if (list.length === 0) {
+        alert("目前沒有可匯出的本機紀錄。");
+        return;
+      }
+      const headers = ["日誌日期", "天氣", "學校值星", "電話值班", "未到人員(學創人力)", "上級督導-育成", "督導時間-育成", "上級督導-學安室", "督導時間-學安室", "值勤狀況及處置"];
+      const rows = list.map(r => [
+        r.date, r.weather, r.dutyOfficer, r.phoneDuty, r.absent,
+        r.supervisorYucheng, r.timeYucheng, r.supervisorSafety, r.timeSafety, r.notes
+      ].map(v => `"${String(v || "").replace(/"/g, '""')}"`).join(","));
 
-            // 重置督導欄位狀態
-            supYuchengOther.disabled = true;
-            supYuchengTime.disabled = true;
-            supYuchengOther.classList.add("bg-campus-100/60");
-            supYuchengTime.classList.add("bg-campus-100/60");
-            yuchengTimeHint.textContent = "(無查勤電話免填)";
+      const csv = "\uFEFF" + headers.join(",") + "\n" + rows.join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `校安日誌紀錄_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
 
-            supOfficeOther.disabled = true;
-            supOfficeTime.disabled = true;
-            supOfficeOther.classList.add("bg-campus-100/60");
-            supOfficeTime.classList.add("bg-campus-100/60");
-            officeTimeHint.textContent = "(無查勤電話免填)";
-        }
+    function clearHistory() {
+      if (confirm("確定要清除瀏覽器中的本機填報紀錄嗎？（不會影響已寫入雲端試算表的資料）")) {
+        localStorage.removeItem(STORAGE_KEY);
+        renderHistory();
+      }
+    }
 
-        resetBtn.addEventListener("click", async () => {
-            const ok = await showConfirmModal("清空表單", "確定要清空目前填寫的所有欄位並重填嗎？");
-            if (ok) {
-                resetForm();
-                showToast("表單已清空重置", "info");
-            }
-        });
+    function resetForm() {
+      document.getElementById("logForm").reset();
+      document.getElementById("allPresent").checked = true;
+      toggleSupervisorInput("yc");
+      toggleSupervisorInput("sa");
+      const today = new Date();
+      document.getElementById("date").value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      document.getElementById("statusMsg").textContent = "";
+    }
 
-        // 載入單筆紀錄至表單
-        function loadRecordIntoForm(record) {
-            resetForm();
-            currentEditingId = record.id;
-            editingIndicator.classList.remove("hidden");
-
-            logDateInput.value = record.logDate || "";
-            weatherInput.value = record.weather || "";
-
-            // 學校值星
-            if (STAFF_LIST.includes(record.dutySchool)) {
-                dutySchoolSelect.value = record.dutySchool;
-            } else if (record.dutySchool) {
-                dutySchoolSelect.value = "__OTHER__";
-                dutySchoolOther.classList.remove("hidden");
-                dutySchoolOther.value = record.dutySchool;
-            }
-
-            // 電話值班
-            if (STAFF_LIST.includes(record.dutyPhone)) {
-                dutyPhoneSelect.value = record.dutyPhone;
-            } else if (record.dutyPhone) {
-                dutyPhoneSelect.value = "__OTHER__";
-                dutyPhoneOther.classList.remove("hidden");
-                dutyPhoneOther.value = record.dutyPhone;
-            }
-
-            // 未到人員
-            if (record.absentList && record.absentList.includes("全員正常出勤")) {
-                absentAllNormal.checked = true;
-            } else {
-                absentAllNormal.checked = false;
-                document.querySelectorAll(".absent-staff-cb").forEach(cb => {
-                    cb.checked = (record.absentList || []).includes(cb.value);
-                });
-            }
-
-            // 育成督導
-            if (record.supYuchengPerson && record.supYuchengPerson !== "無查勤電話") {
-                const otherRadio = document.querySelector('input[name="sup-yucheng-type"][value="other"]');
-                otherRadio.checked = true;
-                otherRadio.dispatchEvent(new Event("change"));
-                supYuchengOther.value = record.supYuchengPerson;
-                supYuchengTime.value = record.supYuchengTime || "";
-            }
-
-            // 學安室督導
-            if (record.supOfficePerson && record.supOfficePerson !== "無查勤電話") {
-                const otherRadio = document.querySelector('input[name="sup-office-type"][value="other"]');
-                otherRadio.checked = true;
-                otherRadio.dispatchEvent(new Event("change"));
-                supOfficeOther.value = record.supOfficePerson;
-                supOfficeTime.value = record.supOfficeTime || "";
-            }
-
-            dutyStatusInput.value = record.dutyStatus || "";
-            switchTab("form");
-            showToast(`已載入 ${record.logDate} 的校安日誌`, "info");
-        }
-
-        // 渲染歷史紀錄列表
-        function renderHistory() {
-            const logs = loadLogs();
-            historyCountBadge.textContent = logs.length;
-
-            if (logs.length === 0) {
-                historyList.innerHTML = `
-                    <div class="p-10 text-center text-campus-500">
-                        <p class="text-sm font-medium mb-1">目前尚無已儲存的日誌紀錄</p>
-                        <p class="text-xs">填寫完成並按下「儲存並送出日誌」後，紀錄將顯示於此。</p>
-                    </div>
-                `;
-                return;
-            }
-
-            historyList.innerHTML = logs.map(log => `
-                <div class="p-4 sm:p-5 hover:bg-campus-50/70 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div class="space-y-1 min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-bold text-campus-900 text-base">${log.logDate}</span>
-                            <span class="text-xs px-2 py-0.5 rounded-full bg-campus-100 text-campus-700 font-medium">${log.weather}</span>
-                            <span class="text-xs px-2 py-0.5 rounded-full ${log.absentList.includes("全員正常出勤") ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200"}">
-                                ${log.absentList.includes("全員正常出勤") ? "全員正常出勤" : `未到 ${log.absentList.length} 人`}
-                            </span>
-                        </div>
-                        <p class="text-xs sm:text-sm text-campus-600">
-                            值星：<strong>${log.dutySchool}</strong> ｜ 電話值班：<strong>${log.dutyPhone}</strong>
-                        </p>
-                        <p class="text-xs text-campus-500 truncate">${log.dutyStatus}</p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <button type="button" data-action="load" data-id="${log.id}"
-                            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-campus-100 text-campus-800 hover:bg-campus-200 transition">
-                            檢視/載入
-                        </button>
-                        <button type="button" data-action="copy" data-id="${log.id}"
-                            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">
-                            複製文字
-                        </button>
-                        <button type="button" data-action="delete" data-id="${log.id}"
-                            class="px-3 py-1.5 rounded-lg text-xs font-medium bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition">
-                            刪除
-                        </button>
-                    </div>
-                </div>
-            `).join("");
-
-            // 綁定列表按鈕事件
-            historyList.querySelectorAll("button[data-action]").forEach(btn => {
-                btn.addEventListener("click", async () => {
-                    const id = btn.dataset.id;
-                    const action = btn.dataset.action;
-                    const currentLogs = loadLogs();
-                    const target = currentLogs.find(item => item.id === id);
-                    if (!target) return;
-
-                    if (action === "load") {
-                        loadRecordIntoForm(target);
-                    } else if (action === "copy") {
-                        copyToClipboard(formatSummaryText(target), `已複製 ${target.logDate} 的文字摘要！`);
-                    } else if (action === "delete") {
-                        const ok = await showConfirmModal("刪除紀錄", `確定要刪除 ${target.logDate} 的校安日誌嗎？`);
-                        if (ok) {
-                            const updated = currentLogs.filter(item => item.id !== id);
-                            saveLogs(updated);
-                            renderHistory();
-                            showToast("已刪除該筆紀錄", "info");
-                        }
-                    }
-                });
-            });
-        }
-
-        // 匯出 Excel (CSV with UTF-8 BOM)
-        exportCsvBtn.addEventListener("click", () => {
-            const logs = loadLogs();
-            if (logs.length === 0) {
-                showToast("目前沒有紀錄可匯出", "info");
-                return;
-            }
-            const headers = [
-                "日誌日期",
-                "天氣",
-                "學校值星",
-                "電話值班",
-                "未到人員(學創人力)",
-                "上級督導(人員)-育成",
-                "上級督導(時間)-育成",
-                "上級督導(人員)-學安室",
-                "上級督導(時間)-學安室",
-                "值勤狀況及處置(含特殊事件)"
-            ];
-
-            const escapeCsv = (str) => {
-                const text = String(str ?? "").replace(/"/g, '""');
-                return `"${text}"`;
-            };
-
-            const rows = logs.map(l => [
-                l.logDate,
-                l.weather,
-                l.dutySchool,
-                l.dutyPhone,
-                (l.absentList || []).join("、"),
-                l.supYuchengPerson,
-                l.supYuchengTime || "",
-                l.supOfficePerson,
-                l.supOfficeTime || "",
-                l.dutyStatus
-            ].map(escapeCsv).join(","));
-
-            // 加入 \uFEFF UTF-8 BOM 避免 Excel 開啟中文亂碼
-            const csvContent = "\uFEFF" + [headers.map(escapeCsv).join(","), ...rows].join("\r\n");
-            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = `校安日誌匯出_${getTodayString()}.csv`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast("已成功匯出 CSV 檔案", "success");
-        });
-
-        // 啟動應用程式
-        initUI();
-    </script>
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+  </script>
 </body>
 </html>
