@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>服儀點放單線上系統</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     * { box-sizing: border-box; }
 
@@ -113,6 +114,7 @@
 
     .btn:hover { opacity: 0.9; }
     .btn-primary { background: #2563eb; color: #fff; }
+    .btn-excel { background: #1d6f42; color: #fff; }
     .btn-success { background: #059669; color: #fff; }
     .btn-dark { background: #111827; color: #fff; }
     .btn-danger {
@@ -302,12 +304,13 @@
         <input id="staffOverride" type="text" placeholder="留空則帶雲端資料" style="width: 160px;" />
       </div>
       <button class="btn btn-primary" onclick="addSingle()">新增至點放單</button>
+      <button class="btn btn-excel" onclick="exportToExcel()">匯出 Excel</button>
       <button class="btn btn-success" onclick="window.print()">列印 / 另存 PDF</button>
       <button class="btn btn-dark" onclick="clearAll()">清空名單</button>
     </div>
 
     <div class="reason-hint">
-      原因代碼：<strong>1</strong> 校服、校隊外套未繡學號｜<strong>2</strong> 便服｜<strong>3</strong> 便褲｜<strong>4</strong> 背包｜<strong>5</strong> 拖鞋｜<strong>6</strong> 部當行為及言語
+      原因代碼：<strong>1</strong> 校服、校隊外套未繡學號｜<strong>2</strong> 便服｜<strong>3</strong> 便褲｜<strong>4</strong> 背包｜<strong>5</strong> 拖鞋｜<strong>6</strong> 不當行為及言語
     </div>
 
     <div class="lookup-preview" id="lookupPreview">
@@ -605,6 +608,63 @@
       renderChipsAndPages();
       document.getElementById("batchInput").value = "";
       setStatus(`批次新增完成，已依科系與班級分張。`);
+    }
+
+    function exportToExcel() {
+      if (!rowsData.length) {
+        setStatus("目前沒有名單可匯出 Excel。");
+        return;
+      }
+
+      const sorted = [...rowsData].sort((a, b) => {
+        const keyA = `${extractDept(a.dept, a.cls)}||${a.cls || ""}`;
+        const keyB = `${extractDept(b.dept, b.cls)}||${b.cls || ""}`;
+        return keyA.localeCompare(keyB, "zh-Hant");
+      });
+
+      const sheetData = sorted.map(r => ({
+        "班級": r.cls,
+        "學號": r.sid,
+        "姓名": r.name,
+        "原因": r.reason,
+        "糾正校安": r.staff,
+        "簽名": ""
+      }));
+
+      const fileName = `服儀點放單_${currentTitleDate}.xlsx`;
+
+      if (typeof XLSX !== "undefined") {
+        const ws = XLSX.utils.json_to_sheet(sheetData);
+        ws["!cols"] = [
+          { wch: 12 }, // 班級
+          { wch: 12 }, // 學號
+          { wch: 14 }, // 姓名
+          { wch: 30 }, // 原因
+          { wch: 14 }, // 糾正校安
+          { wch: 12 }  // 簽名
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, `${currentTitleDate}服儀點放`);
+        XLSX.writeFile(wb, fileName);
+        setStatus(`已匯出 Excel：${fileName}（共 ${sorted.length} 筆）。`);
+      } else {
+        // 離線備援：改匯出 UTF-8 BOM CSV，Excel 可直接開啟
+        const headers = ["班級", "學號", "姓名", "原因", "糾正校安", "簽名"];
+        const csvLines = [
+          headers.join(","),
+          ...sheetData.map(row =>
+            headers.map(h => `"${String(row[h] ?? "").replace(/"/g, '""')}"`).join(",")
+          )
+        ];
+        const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `服儀點放單_${currentTitleDate}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setStatus(`偵測到離線環境，已改匯出 CSV（Excel 可直接開啟）。`);
+      }
     }
 
     function removeRow(index) {
