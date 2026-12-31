@@ -40,6 +40,10 @@
       color: #1f2937;
     }
 
+    .api-row {
+      display: none !important;
+    }
+
     .row {
       display: flex;
       flex-wrap: wrap;
@@ -272,7 +276,7 @@
       <h2>服儀點放單 線上登錄與 PDF 產生器（同科系同班級一張・A4 一頁兩張）</h2>
     </div>
 
-    <div class="row">
+    <div class="row api-row">
       <div class="field" style="flex: 1; min-width: 280px;">
         <label>Apps Script 雲端 API 網址（已綁定）</label>
         <input id="gasUrlInput" type="text" />
@@ -347,7 +351,8 @@
     let currentTitleDate = "1231";
 
     function getGasUrl() {
-      return (document.getElementById("gasUrlInput").value || GAS_URL).trim();
+      const inputEl = document.getElementById("gasUrlInput");
+      return ((inputEl && inputEl.value) || GAS_URL).trim();
     }
 
     function initDates() {
@@ -361,7 +366,8 @@
         currentTitleDate = titleInput.value || "____";
         renderPages();
       });
-      document.getElementById("gasUrlInput").value = GAS_URL;
+      const gasInput = document.getElementById("gasUrlInput");
+      if (gasInput) gasInput.value = GAS_URL;
     }
 
     function getSlashDate() {
