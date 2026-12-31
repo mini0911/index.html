@@ -69,6 +69,16 @@
       font-size: 14px;
     }
 
+    .reason-hint {
+      font-size: 12px;
+      color: #475569;
+      background: #f1f5f9;
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-bottom: 12px;
+      line-height: 1.6;
+    }
+
     .lookup-preview {
       display: flex;
       flex-wrap: wrap;
@@ -265,8 +275,8 @@
         <input id="studentId" type="text" placeholder="例如：115001" style="width: 160px;" />
       </div>
       <div class="field">
-        <label>原因（可留空）</label>
-        <input id="reasonInput" type="text" placeholder="例如：未紮衣服" style="width: 200px;" />
+        <label>原因（輸入 1～6 自動帶入）</label>
+        <input id="reasonInput" type="text" placeholder="1～6 或自訂文字" style="width: 220px;" />
       </div>
       <div class="field">
         <label>糾正校安（可留空自動帶入）</label>
@@ -275,6 +285,10 @@
       <button class="btn btn-primary" onclick="addSingle()">新增至點放單</button>
       <button class="btn btn-success" onclick="window.print()">列印 / 另存 PDF</button>
       <button class="btn btn-dark" onclick="clearAll()">清空名單</button>
+    </div>
+
+    <div class="reason-hint">
+      原因代碼：<strong>1</strong> 校服、校隊外套未繡學號｜<strong>2</strong> 便服｜<strong>3</strong> 便褲｜<strong>4</strong> 背包｜<strong>5</strong> 拖鞋｜<strong>6</strong> 部當行為及言語
     </div>
 
     <div class="lookup-preview" id="lookupPreview">
@@ -286,8 +300,8 @@
 
     <div class="row">
       <div class="field" style="flex: 1; min-width: 280px;">
-        <label>批次新增（每行一筆，格式：<code>學號</code> 或 <code>學號,原因</code>）</label>
-        <textarea id="batchInput" rows="2" placeholder="115001,未穿制服&#10;115002,未紮衣服"></textarea>
+        <label>批次新增（每行一筆，格式：<code>學號</code> 或 <code>學號,1～6/原因</code>）</label>
+        <textarea id="batchInput" rows="2" placeholder="115001,2&#10;115002,3"></textarea>
       </div>
       <button class="btn btn-primary" onclick="addBatch()">批次帶入雲端資料</button>
     </div>
@@ -360,6 +374,15 @@
 
   <script>
     const GAS_URL = "https://script.google.com/a/macros/gm.nkhs.tp.edu.tw/s/AKfycbyPskTOTswnLPmHTA_-hopuuFY8_FZOuW6zHZQAmY8HK_mzKVGq9HaECX7-DO0nMW0g/exec";
+
+    const REASON_MAP = {
+      "1": "校服、校隊外套未繡學號",
+      "2": "便服",
+      "3": "便褲",
+      "4": "背包",
+      "5": "拖鞋",
+      "6": "部當行為及言語"
+    };
 
     const rowsData = [];
     const studentCache = new Map();
@@ -519,10 +542,11 @@
       }
     }
 
-    function formatReason(rawReason) {
+    function resolveReasonText(rawReason) {
       const trimmed = (rawReason || "").trim();
       if (!trimmed) return "";
-      return trimmed.includes("/") ? trimmed : `${getSlashDate()}${trimmed}`;
+      const mapped = REASON_MAP[trimmed] || trimmed;
+      return mapped.includes("/") ? mapped : `${getSlashDate()}${mapped}`;
     }
 
     async function addSingle() {
@@ -541,13 +565,14 @@
       }
 
       const staff = staffEl.value.trim() || info.staff;
-      const reason = formatReason(reasonEl.value);
+      const reason = resolveReasonText(reasonEl.value);
 
       rowsData.push({ cls: info.cls, sid, name: info.name, reason, staff });
       renderTable();
       setStatus(`已新增：${info.cls} ${sid} ${info.name}（校安：${staff || "無"}）`);
 
       idEl.value = "";
+      reasonEl.value = "";
       activeLookupId = "";
       setPreview();
       idEl.focus();
@@ -573,7 +598,7 @@
           cls: info.cls,
           sid: sidPart,
           name: info.name,
-          reason: formatReason(reasonPart),
+          reason: resolveReasonText(reasonPart),
           staff: staffOverride || info.staff
         });
       }
@@ -620,6 +645,14 @@
         chips.appendChild(chip);
       });
     }
+
+    const reasonInput = document.getElementById("reasonInput");
+    reasonInput.addEventListener("input", () => {
+      const val = reasonInput.value.trim();
+      if (REASON_MAP[val]) {
+        setStatus(`原因代碼 ${val} → ${REASON_MAP[val]}`);
+      }
+    });
 
     const studentIdInput = document.getElementById("studentId");
     studentIdInput.addEventListener("input", () => {
