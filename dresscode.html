@@ -143,10 +143,12 @@
       margin: 0 6px 6px 0;
     }
 
-    /* ── A4 直式：一頁兩張 ── */
-    .page-wrapper {
+    /* ── A4 直式：一頁兩張（不同班級/科系） ── */
+    .pages-container {
       display: flex;
-      justify-content: center;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
     }
 
     .a4-page {
@@ -166,6 +168,10 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 2mm 0;
+    }
+
+    .slip.empty-slip {
+      visibility: hidden;
     }
 
     .cut-line {
@@ -240,12 +246,21 @@
     @media print {
       body { background: #fff; padding: 0; }
       .control-panel { display: none !important; }
+      .pages-container { gap: 0; }
       .a4-page {
         width: 210mm;
         height: 296mm;
         box-shadow: none;
         padding: 6mm 8mm;
-        page-break-after: avoid;
+        break-after: page;
+        page-break-after: always;
+      }
+      .a4-page:last-child {
+        break-after: auto;
+        page-break-after: auto;
+      }
+      .slip.empty-slip {
+        display: none;
       }
     }
   </style>
@@ -254,7 +269,7 @@
 
   <div class="control-panel">
     <div class="panel-top">
-      <h2>服儀點放單 線上登錄與 PDF 產生器（A4 一頁兩張）</h2>
+      <h2>服儀點放單 線上登錄與 PDF 產生器（同科系同班級一張・A4 一頁兩張）</h2>
     </div>
 
     <div class="row">
@@ -293,6 +308,7 @@
 
     <div class="lookup-preview" id="lookupPreview">
       <span>自動帶入預覽：</span>
+      <span>科系：<strong id="previewDept">—</strong></span>
       <span>班級：<strong id="previewClass">—</strong></span>
       <span>姓名：<strong id="previewName">—</strong></span>
       <span>糾正校安：<strong id="previewStaff">—</strong></span>
@@ -306,71 +322,11 @@
       <button class="btn btn-primary" onclick="addBatch()">批次帶入雲端資料</button>
     </div>
 
-    <div class="status" id="statusMsg">就緒：請輸入學號並新增。</div>
+    <div class="status" id="statusMsg">就緒：請輸入學號並新增（同科系同班級會自動合併在同一張）。</div>
     <div class="entry-list" id="entryChips"></div>
   </div>
 
-  <div class="page-wrapper">
-    <div class="a4-page">
-      <!-- 第一張 -->
-      <div class="slip">
-        <div>
-          <div class="header-block">
-            <p class="header-title"><span class="displayTitleDate">1231</span>服儀點放單</p>
-            <ul class="header-rules">
-              <li>1. 冊列名單請於當日放學完成生活輔導，如有狀況請洽輔導校安。</li>
-              <li>2. 持續累犯且未完成生活輔導者則不得進行任何改過銷過。</li>
-              <li>3. 欲進行改過銷過者需先完成未完成之服儀點放。</li>
-            </ul>
-          </div>
-          <table class="form-table">
-            <thead>
-              <tr>
-                <th class="col-class">班級</th>
-                <th class="col-id">學號</th>
-                <th class="col-name">姓名</th>
-                <th class="col-reason">原因</th>
-                <th class="col-staff">糾正校安</th>
-                <th class="col-sign">簽名</th>
-              </tr>
-            </thead>
-            <tbody class="tableBody"></tbody>
-          </table>
-        </div>
-        <div class="footer-note">請服儀不合格者攜帶本單至學安室實施生活輔導</div>
-      </div>
-
-      <div class="cut-line"></div>
-
-      <!-- 第二張（同步內容） -->
-      <div class="slip">
-        <div>
-          <div class="header-block">
-            <p class="header-title"><span class="displayTitleDate">1231</span>服儀點放單</p>
-            <ul class="header-rules">
-              <li>1. 冊列名單請於當日放學完成生活輔導，如有狀況請洽輔導校安。</li>
-              <li>2. 持續累犯且未完成生活輔導者則不得進行任何改過銷過。</li>
-              <li>3. 欲進行改過銷過者需先完成未完成之服儀點放。</li>
-            </ul>
-          </div>
-          <table class="form-table">
-            <thead>
-              <tr>
-                <th class="col-class">班級</th>
-                <th class="col-id">學號</th>
-                <th class="col-name">姓名</th>
-                <th class="col-reason">原因</th>
-                <th class="col-staff">糾正校安</th>
-                <th class="col-sign">簽名</th>
-              </tr>
-            </thead>
-            <tbody class="tableBody"></tbody>
-          </table>
-        </div>
-        <div class="footer-note">請服儀不合格者攜帶本單至學安室實施生活輔導</div>
-      </div>
-    </div>
-  </div>
+  <div class="pages-container" id="pagesContainer"></div>
 
   <script>
     const GAS_URL = "https://script.google.com/a/macros/gm.nkhs.tp.edu.tw/s/AKfycbyPskTOTswnLPmHTA_-hopuuFY8_FZOuW6zHZQAmY8HK_mzKVGq9HaECX7-DO0nMW0g/exec";
@@ -381,22 +337,17 @@
       "3": "便褲",
       "4": "背包",
       "5": "拖鞋",
-      "6": "不當行為及言語"
+      "6": "部當行為及言語"
     };
 
     const rowsData = [];
     const studentCache = new Map();
     let lookupTimer = null;
     let activeLookupId = "";
+    let currentTitleDate = "1231";
 
     function getGasUrl() {
       return (document.getElementById("gasUrlInput").value || GAS_URL).trim();
-    }
-
-    function updateTitleDates(val) {
-      document.querySelectorAll(".displayTitleDate").forEach(el => {
-        el.textContent = val || "____";
-      });
     }
 
     function initDates() {
@@ -405,8 +356,11 @@
       const dd = String(now.getDate()).padStart(2, "0");
       const titleInput = document.getElementById("titleDate");
       titleInput.value = `${mm}${dd}`;
-      updateTitleDates(titleInput.value);
-      titleInput.addEventListener("input", () => updateTitleDates(titleInput.value));
+      currentTitleDate = titleInput.value;
+      titleInput.addEventListener("input", () => {
+        currentTitleDate = titleInput.value || "____";
+        renderPages();
+      });
       document.getElementById("gasUrlInput").value = GAS_URL;
     }
 
@@ -423,10 +377,20 @@
       document.getElementById("statusMsg").textContent = msg;
     }
 
-    function setPreview(cls = "—", name = "—", staff = "—") {
+    function setPreview(dept = "—", cls = "—", name = "—", staff = "—") {
+      document.getElementById("previewDept").textContent = dept || "—";
       document.getElementById("previewClass").textContent = cls || "—";
       document.getElementById("previewName").textContent = name || "—";
       document.getElementById("previewStaff").textContent = staff || "—";
+    }
+
+    function extractDept(deptField, clsField) {
+      const explicit = String(deptField || "").trim();
+      if (explicit) return explicit;
+      const cls = String(clsField || "").trim();
+      if (!cls) return "未分類";
+      const match = cls.match(/^[\u4e00-\u9fa5A-Za-z]+/);
+      return match ? match[0] : cls;
     }
 
     function pickRecord(raw) {
@@ -446,11 +410,15 @@
           ? (rec[0] ?? "")
           : (rec.class ?? rec.cls ?? rec.className ?? rec.class_name ?? rec.班級 ?? rec.班別 ?? rec.gradeClass ?? rec.A ?? "")
       ).trim();
+      const rawDept = Array.isArray(rec)
+        ? ""
+        : (rec.dept ?? rec.department ?? rec.major ?? rec.科系 ?? rec.系別 ?? rec.科別 ?? "");
+      const dept = extractDept(rawDept, cls);
       const name = String(rec.name ?? rec.姓名 ?? rec.studentName ?? "").trim();
       const staff = String(
         rec.staff ?? rec.糾正校安 ?? rec.校安人員 ?? rec.輔導校安 ?? rec.校安 ?? ""
       ).trim();
-      return { sid, cls, name, staff };
+      return { sid, dept, cls, name, staff };
     }
 
     function fetchJsonp(url) {
@@ -514,19 +482,19 @@
         return;
       }
 
-      setPreview("查詢中…", "查詢中…", "查詢中…");
+      setPreview("查詢中…", "查詢中…", "查詢中…", "查詢中…");
       try {
         const info = await fetchStudent(cleanId);
         if (activeLookupId !== cleanId) return;
-        setPreview(info.cls, info.name, info.staff);
+        setPreview(info.dept, info.cls, info.name, info.staff);
         if (info.name || info.cls || info.staff) {
-          setStatus(`已帶入 ${cleanId}：${info.cls} ${info.name}（校安：${info.staff || "無"}）`);
+          setStatus(`已帶入 ${cleanId}：${info.dept}／${info.cls} ${info.name}（校安：${info.staff || "無"}）`);
         } else {
           setStatus(`查無學號 ${cleanId} 的雲端資料。`);
         }
       } catch (err) {
         if (activeLookupId !== cleanId) return;
-        setPreview("—", "—", "—");
+        setPreview();
         setStatus(`查詢失敗：${err.message}`);
       }
     }
@@ -557,7 +525,7 @@
       if (!sid) { setStatus("請先輸入學號。"); return; }
 
       setStatus(`正在從雲端查詢學號 ${sid}...`);
-      let info = { sid, cls: "", name: "", staff: "" };
+      let info = { sid, dept: "未分類", cls: "", name: "", staff: "" };
       try {
         info = await fetchStudent(sid);
       } catch (err) {
@@ -567,9 +535,9 @@
       const staff = staffEl.value.trim() || info.staff;
       const reason = resolveReasonText(reasonEl.value);
 
-      rowsData.push({ cls: info.cls, sid, name: info.name, reason, staff });
-      renderTable();
-      setStatus(`已新增：${info.cls} ${sid} ${info.name}（校安：${staff || "無"}）`);
+      rowsData.push({ dept: info.dept, cls: info.cls, sid, name: info.name, reason, staff });
+      renderChipsAndPages();
+      setStatus(`已新增：${info.dept}／${info.cls} ${sid} ${info.name}（校安：${staff || "無"}）`);
 
       idEl.value = "";
       reasonEl.value = "";
@@ -588,13 +556,14 @@
       for (const line of lines) {
         const [sidPart, reasonPart] = line.split(/[,，]/).map(s => (s || "").trim());
         if (!sidPart) continue;
-        let info = { sid: sidPart, cls: "", name: "", staff: "" };
+        let info = { sid: sidPart, dept: "未分類", cls: "", name: "", staff: "" };
         try {
           info = await fetchStudent(sidPart);
         } catch {
           // 保留空白列供手動檢查
         }
         rowsData.push({
+          dept: info.dept,
           cls: info.cls,
           sid: sidPart,
           name: info.name,
@@ -602,48 +571,126 @@
           staff: staffOverride || info.staff
         });
       }
-      renderTable();
+      renderChipsAndPages();
       document.getElementById("batchInput").value = "";
-      setStatus(`批次新增完成（共 ${lines.length} 筆）。`);
+      setStatus(`批次新增完成（共 ${lines.length} 筆），已依科系與班級分張。`);
     }
 
     function removeRow(index) {
       rowsData.splice(index, 1);
-      renderTable();
+      renderChipsAndPages();
     }
 
     function clearAll() {
       rowsData.length = 0;
-      renderTable();
+      renderChipsAndPages();
       setStatus("已清空所有名單。");
     }
 
-    function renderTable() {
-      const tbodies = document.querySelectorAll(".tableBody");
+    function groupByDeptAndClass(items) {
+      const map = new Map();
+      items.forEach((row, originalIndex) => {
+        const dept = extractDept(row.dept, row.cls);
+        const cls = String(row.cls || "").trim() || "未分班";
+        const key = `${dept}||${cls}`;
+        if (!map.has(key)) {
+          map.set(key, { key, dept, cls, rows: [] });
+        }
+        map.get(key).rows.push({ ...row, originalIndex });
+      });
+      return Array.from(map.values()).sort((a, b) => a.key.localeCompare(b.key, "zh-Hant"));
+    }
+
+    function buildSlipHtml(group, isEmpty = false) {
+      if (isEmpty) {
+        return `<div class="slip empty-slip"></div>`;
+      }
+      const rowsHtml = group.rows.map(row => `
+        <tr>
+          <td>${row.cls}</td>
+          <td>${row.sid}</td>
+          <td>${row.name}</td>
+          <td>${row.reason}</td>
+          <td>${row.staff}</td>
+          <td></td>
+        </tr>
+      `).join("");
+
+      return `
+        <div class="slip">
+          <div>
+            <div class="header-block">
+              <p class="header-title"><span>${currentTitleDate}</span>服儀點放單（${group.dept}・${group.cls}）</p>
+              <ul class="header-rules">
+                <li>1. 冊列名單請於當日放學完成生活輔導，如有狀況請洽輔導校安。</li>
+                <li>2. 持續累犯且未完成生活輔導者則不得進行任何改過銷過。</li>
+                <li>3. 欲進行改過銷過者需先完成未完成之服儀點放。</li>
+              </ul>
+            </div>
+            <table class="form-table">
+              <thead>
+                <tr>
+                  <th class="col-class">班級</th>
+                  <th class="col-id">學號</th>
+                  <th class="col-name">姓名</th>
+                  <th class="col-reason">原因</th>
+                  <th class="col-staff">糾正校安</th>
+                  <th class="col-sign">簽名</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <div class="footer-note">請服儀不合格者攜帶本單至學安室實施生活輔導</div>
+        </div>
+      `;
+    }
+
+    function renderPages() {
+      const container = document.getElementById("pagesContainer");
+      const groups = groupByDeptAndClass(rowsData);
+
+      if (groups.length === 0) {
+        const blankGroup = { dept: "", cls: "", rows: [{ cls: "", sid: "", name: "", reason: "", staff: "" }] };
+        container.innerHTML = `
+          <div class="a4-page">
+            ${buildSlipHtml(blankGroup, false)}
+            <div class="cut-line"></div>
+            ${buildSlipHtml(null, true)}
+          </div>
+        `;
+        return;
+      }
+
+      const pagesHtml = [];
+      for (let i = 0; i < groups.length; i += 2) {
+        const topGroup = groups[i];
+        const bottomGroup = groups[i + 1] || null;
+        pagesHtml.push(`
+          <div class="a4-page">
+            ${buildSlipHtml(topGroup, false)}
+            <div class="cut-line"></div>
+            ${buildSlipHtml(bottomGroup, !bottomGroup)}
+          </div>
+        `);
+      }
+      container.innerHTML = pagesHtml.join("");
+    }
+
+    function renderChips() {
       const chips = document.getElementById("entryChips");
       chips.innerHTML = "";
-
-      const rowsHtml = rowsData.length === 0
-        ? `<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>`
-        : rowsData.map(row => `
-            <tr>
-              <td>${row.cls}</td>
-              <td>${row.sid}</td>
-              <td>${row.name}</td>
-              <td>${row.reason}</td>
-              <td>${row.staff}</td>
-              <td></td>
-            </tr>
-          `).join("");
-
-      tbodies.forEach(tbody => { tbody.innerHTML = rowsHtml; });
-
       rowsData.forEach((row, idx) => {
         const chip = document.createElement("span");
         chip.className = "entry-chip";
-        chip.innerHTML = `${row.cls} ${row.sid} ${row.name}${row.reason ? "｜" + row.reason : ""} <button class="btn btn-danger" onclick="removeRow(${idx})">✕</button>`;
+        chip.innerHTML = `[${row.dept || "未分類"}・${row.cls}] ${row.sid} ${row.name}${row.reason ? "｜" + row.reason : ""} <button class="btn btn-danger" onclick="removeRow(${idx})">✕</button>`;
         chips.appendChild(chip);
       });
+    }
+
+    function renderChipsAndPages() {
+      renderChips();
+      renderPages();
     }
 
     const reasonInput = document.getElementById("reasonInput");
@@ -678,7 +725,7 @@
     });
 
     initDates();
-    renderTable();
+    renderChipsAndPages();
   </script>
 </body>
 </html>
