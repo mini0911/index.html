@@ -359,7 +359,7 @@
   </div>
 
   <script>
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
+    const GAS_URL = "https://script.google.com/a/macros/gm.nkhs.tp.edu.tw/s/AKfycbyPskTOTswnLPmHTA_-hopuuFY8_FZOuW6zHZQAmY8HK_mzKVGq9HaECX7-DO0nMW0g/exec";
 
     const rowsData = [];
     const studentCache = new Map();
@@ -418,7 +418,11 @@
 
     function normalizeStudent(raw, sid) {
       const rec = pickRecord(raw);
-      const cls = String(rec.class ?? rec.班級 ?? rec.gradeClass ?? "").trim();
+      const cls = String(
+        Array.isArray(rec)
+          ? (rec[0] ?? "")
+          : (rec.class ?? rec.cls ?? rec.className ?? rec.class_name ?? rec.班級 ?? rec.班別 ?? rec.gradeClass ?? rec.A ?? "")
+      ).trim();
       const name = String(rec.name ?? rec.姓名 ?? rec.studentName ?? "").trim();
       const staff = String(
         rec.staff ?? rec.糾正校安 ?? rec.校安人員 ?? rec.輔導校安 ?? rec.校安 ?? ""
@@ -511,7 +515,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setStatus("雲端連線正常，輸入學號即可自動帶出資料。");
       } catch (err) {
-        setStatus(`連線失敗（${err.message}），請確認部署權限是否為「所有人」。`);
+        setStatus(`連線失敗（${err.message}），請確認網域帳號權限或部署設定。`);
       }
     }
 
