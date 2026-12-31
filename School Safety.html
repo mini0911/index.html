@@ -164,20 +164,37 @@
         </div>
       </div>
 
-      <!-- 值勤狀況及處置（含特殊事件＋新增範例） -->
+      <!-- 值勤狀況及處置（含特殊事件＋新增範例＋自訂修改） -->
       <div class="border-t border-slate-200 pt-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <label for="notes" class="block text-sm font-semibold text-slate-700">值勤狀況及處置(含特殊事件) <span class="text-red-500">*</span></label>
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs text-slate-500 font-medium">新增範例：</span>
-            <button type="button" onclick="appendNoteExample('正常巡查')" class="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-300 px-2.5 py-1 rounded-md transition">+ 正常巡查</button>
-            <button type="button" onclick="appendNoteExample('服儀勸導')" class="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-300 px-2.5 py-1 rounded-md transition">+ 服儀勸導</button>
-            <button type="button" onclick="appendNoteExample('校外可疑人員')" class="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-300 px-2.5 py-1 rounded-md transition">+ 校外可疑人員</button>
-            <button type="button" onclick="appendNoteExample('偶發事件處置')" class="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-300 px-2.5 py-1 rounded-md transition">+ 偶發事件處置</button>
+            <div id="exampleButtons" class="inline-flex flex-wrap gap-1.5"></div>
+            <button type="button" onclick="toggleExampleManager()" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-1 rounded-md transition font-medium">管理／新增範例</button>
             <button type="button" onclick="clearNotes()" class="text-xs text-red-600 hover:bg-red-50 border border-red-200 px-2 py-1 rounded-md transition">清空</button>
           </div>
         </div>
-        <textarea id="notes" rows="5" required placeholder="請填寫今日值勤狀況、巡查情形或特殊事件處置紀錄，也可點選上方「新增範例」快速帶入。" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+
+        <!-- 範例新增／修改面板 -->
+        <div id="exampleManager" class="hidden mb-3 bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="exampleFormTitle" class="text-sm font-bold text-slate-800">新增自訂範例</h3>
+            <button type="button" onclick="resetDefaultExamples()" class="text-xs text-slate-600 hover:text-slate-900 underline">還原預設範例</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input type="text" id="exLabel" placeholder="按鈕名稱（如：校門巡查）" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input type="text" id="exText" placeholder="範例內容（如：校園周邊一切正常）" class="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="saveExampleBtn" onclick="saveExample()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition">儲存範例</button>
+            <button type="button" id="cancelEditBtn" onclick="cancelEditExample()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-medium px-3 py-2 rounded-lg transition">取消修改</button>
+            <button type="button" onclick="toggleExampleManager()" class="text-xs text-slate-500 hover:text-slate-700 px-2 py-2">收合</button>
+          </div>
+          <div id="exampleList" class="border-t border-slate-200 pt-3 space-y-2"></div>
+        </div>
+
+        <textarea id="notes" rows="5" required placeholder="請填寫今日值勤狀況、巡查情形或特殊事件處置紀錄，也可點選上方範例快速帶入。" class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
       </div>
 
       <!-- 送出按鈕與狀態 -->
@@ -210,6 +227,7 @@
 
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyDZ1XIuGURBHwU8EA4syn3K54_baMhqM3GQRpRzExNvKknkyHIJtnW6TGoneuELdK4yQ/exec";
+    const EXAMPLES_STORAGE_KEY = "campus_safety_note_examples_v1";
 
     const STAFF_LIST = [
       "鍾榮順 校安",
@@ -224,12 +242,15 @@
       "闕君倪 校安"
     ];
 
-    const NOTE_EXAMPLES = {
-      "正常巡查": "校園周邊一切正常",
-      "服儀勸導": "上學時段於校門執行服儀與遲到勸導，已開立點放單並登記班級座號，同步通知導師掌握。",
-      "校外可疑人員": "校門周邊發現不明人士逗留，立即上前關懷勸離並加強監視器巡視，學生安全無虞。",
-      "偶發事件處置": "發生學生身體不適／偶發衝突，第一時間到場協助送健康中心或學安室處理，並完成家長聯繫與校安通報。"
-    };
+    const DEFAULT_EXAMPLES = [
+      { id: "normal", label: "正常巡查", text: "校園周邊一切正常" },
+      { id: "uniform", label: "服儀勸導", text: "上學時段於校門執行服儀與遲到勸導，已開立點放單並登記班級座號，同步通知導師掌握。" },
+      { id: "suspicious", label: "校外可疑人員", text: "校門周邊發現不明人士逗留，立即上前關懷勸離並加強監視器巡視，學生安全無虞。" },
+      { id: "incident", label: "偶發事件處置", text: "發生學生身體不適／偶發衝突，第一時間到場協助送健康中心或學安室處理，並完成家長聯繫與校安通報。" }
+    ];
+
+    let noteExamples = [];
+    let editingExampleId = null;
 
     document.addEventListener("DOMContentLoaded", () => {
       const today = new Date();
@@ -268,8 +289,133 @@
         });
       });
 
+      loadExamples();
+      renderExampleButtons();
+      renderExampleList();
+
       window.addEventListener("beforeprint", updatePrintView);
     });
+
+    function loadExamples() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(EXAMPLES_STORAGE_KEY) || "null");
+        if (Array.isArray(saved) && saved.length > 0) {
+          noteExamples = saved;
+          return;
+        }
+      } catch (_) {}
+      noteExamples = DEFAULT_EXAMPLES.map(item => ({ ...item }));
+    }
+
+    function persistExamples() {
+      localStorage.setItem(EXAMPLES_STORAGE_KEY, JSON.stringify(noteExamples));
+    }
+
+    function toggleExampleManager() {
+      document.getElementById("exampleManager").classList.toggle("hidden");
+    }
+
+    function renderExampleButtons() {
+      const container = document.getElementById("exampleButtons");
+      container.innerHTML = noteExamples.map(ex => `
+        <button type="button" onclick="appendNoteExample('${ex.id}')" class="text-xs bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-300 px-2.5 py-1 rounded-md transition">
+          + ${escapeHtml(ex.label)}
+        </button>
+      `).join("");
+    }
+
+    function renderExampleList() {
+      const listEl = document.getElementById("exampleList");
+      if (noteExamples.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400">目前沒有範例，請在上方新增。</p>`;
+        return;
+      }
+      listEl.innerHTML = noteExamples.map(ex => `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
+          <div class="min-w-0">
+            <span class="font-bold text-slate-800 mr-2">[${escapeHtml(ex.label)}]</span>
+            <span class="text-slate-600 break-all">${escapeHtml(ex.text)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="startEditExample('${ex.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-blue-50 text-blue-700 border border-slate-200">修改</button>
+            <button type="button" onclick="deleteExample('${ex.id}')" class="px-2 py-1 rounded bg-red-50 hover:bg-red-100 text-red-600 border border-red-200">刪除</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function saveExample() {
+      const label = document.getElementById("exLabel").value.trim();
+      const text = document.getElementById("exText").value.trim();
+      if (!label || !text) {
+        alert("請同時填寫按鈕名稱與範例內容。");
+        return;
+      }
+
+      if (editingExampleId) {
+        noteExamples = noteExamples.map(ex => ex.id === editingExampleId ? { ...ex, label, text } : ex);
+      } else {
+        noteExamples.push({ id: `ex_${Date.now()}`, label, text });
+      }
+
+      persistExamples();
+      renderExampleButtons();
+      renderExampleList();
+      cancelEditExample();
+    }
+
+    function startEditExample(id) {
+      const target = noteExamples.find(ex => ex.id === id);
+      if (!target) return;
+      editingExampleId = id;
+      document.getElementById("exampleFormTitle").textContent = "修改範例";
+      document.getElementById("saveExampleBtn").textContent = "更新範例";
+      document.getElementById("cancelEditBtn").classList.remove("hidden");
+      document.getElementById("exLabel").value = target.label;
+      document.getElementById("exText").value = target.text;
+      document.getElementById("exLabel").focus();
+    }
+
+    function cancelEditExample() {
+      editingExampleId = null;
+      document.getElementById("exampleFormTitle").textContent = "新增自訂範例";
+      document.getElementById("saveExampleBtn").textContent = "儲存範例";
+      document.getElementById("cancelEditBtn").classList.add("hidden");
+      document.getElementById("exLabel").value = "";
+      document.getElementById("exText").value = "";
+    }
+
+    function deleteExample(id) {
+      if (!confirm("確定要刪除這個範例嗎？")) return;
+      noteExamples = noteExamples.filter(ex => ex.id !== id);
+      persistExamples();
+      renderExampleButtons();
+      renderExampleList();
+      if (editingExampleId === id) cancelEditExample();
+    }
+
+    function resetDefaultExamples() {
+      if (!confirm("確定要還原成預設範例嗎？自訂修改會被覆蓋。")) return;
+      noteExamples = DEFAULT_EXAMPLES.map(item => ({ ...item }));
+      persistExamples();
+      renderExampleButtons();
+      renderExampleList();
+      cancelEditExample();
+    }
+
+    function appendNoteExample(id) {
+      const target = noteExamples.find(ex => ex.id === id);
+      if (!target) return;
+      const textarea = document.getElementById("notes");
+      const current = textarea.value.trim();
+      textarea.value = current ? `${current}\n${target.text}` : target.text;
+      textarea.focus();
+    }
+
+    function clearNotes() {
+      document.getElementById("notes").value = "";
+      document.getElementById("notes").focus();
+    }
 
     function toggleFiveDayMode() {
       const isFive = document.getElementById("fiveDayMode").checked;
@@ -312,20 +458,6 @@
         });
       }
       return dates;
-    }
-
-    function appendNoteExample(key) {
-      const sample = NOTE_EXAMPLES[key];
-      if (!sample) return;
-      const textarea = document.getElementById("notes");
-      const current = textarea.value.trim();
-      textarea.value = current ? `${current}\n${sample}` : sample;
-      textarea.focus();
-    }
-
-    function clearNotes() {
-      document.getElementById("notes").value = "";
-      document.getElementById("notes").focus();
     }
 
     function toggleSupervisorInput(prefix) {
@@ -468,6 +600,10 @@
       const today = new Date();
       document.getElementById("date").value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       document.getElementById("statusMsg").textContent = "";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
   </script>
 </body>
