@@ -5,31 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>校安日誌線上填報系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    @media print {
-      body { background: #fff !important; color: #000 !important; }
-      .no-print { display: none !important; }
-      .print-only { display: block !important; }
-      .print-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-      .print-table th, .print-table td { border: 1px solid #000; padding: 8px 10px; font-size: 13px; text-align: left; vertical-align: top; }
-      .print-table th { background-color: #f3f4f6 !important; width: 28%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    }
-    .print-only { display: none; }
-  </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
 
-  <div class="max-w-4xl mx-auto p-4 md:p-6 no-print">
+  <div class="max-w-4xl mx-auto p-4 md:p-6">
     <!-- 頂部標題 -->
-    <header class="bg-slate-900 text-white rounded-xl p-5 shadow-md mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold tracking-wide">校安日誌線上填報系統</h1>
-        <p class="text-slate-300 text-sm mt-1">填寫送出後將自動寫入雲端 Google 試算表（A～J 欄），支援單日或五日批次填報。</p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button type="button" onclick="window.print()" class="bg-slate-700 hover:bg-slate-600 text-white text-sm px-3.5 py-2 rounded-lg transition">列印 A4</button>
-        <button type="button" onclick="copyLineSummary()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm px-3.5 py-2 rounded-lg transition">複製 LINE 摘要</button>
-      </div>
+    <header class="bg-slate-900 text-white rounded-xl p-5 shadow-md mb-6">
+      <h1 class="text-2xl font-bold tracking-wide">校安日誌線上填報系統</h1>
+      <p class="text-slate-300 text-sm mt-1">填寫送出後將自動寫入雲端 Google 試算表（A～J 欄），支援單日或五日批次填報。</p>
     </header>
 
     <!-- 填報表單 -->
@@ -210,21 +193,6 @@
     </form>
   </div>
 
-  <!-- A4 列印專屬版面 -->
-  <div class="print-only p-6">
-    <h1 style="text-align:center; font-size:22px; font-weight:bold; letter-spacing:2px; margin-bottom:16px;">校安日誌</h1>
-    <table class="print-table">
-      <tr><th>日誌日期</th><td id="p-date"></td></tr>
-      <tr><th>天氣</th><td id="p-weather"></td></tr>
-      <tr><th>學校值星</th><td id="p-dutyOfficer"></td></tr>
-      <tr><th>電話值班</th><td id="p-phoneDuty"></td></tr>
-      <tr><th>未到人員(學創人力)</th><td id="p-absent"></td></tr>
-      <tr><th>上級督導、輔導(人員/時間)-育成</th><td id="p-yc"></td></tr>
-      <tr><th>上級督導、輔導(人員/時間)-學安室/國教署</th><td id="p-sa"></td></tr>
-      <tr><th>值勤狀況及處置(含特殊事件)</th><td id="p-notes" style="white-space:pre-wrap; min-height:120px;"></td></tr>
-    </table>
-  </div>
-
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbyDZ1XIuGURBHwU8EA4syn3K54_baMhqM3GQRpRzExNvKknkyHIJtnW6TGoneuELdK4yQ/exec";
     const EXAMPLES_STORAGE_KEY = "campus_safety_note_examples_v1";
@@ -292,8 +260,6 @@
       loadExamples();
       renderExampleButtons();
       renderExampleList();
-
-      window.addEventListener("beforeprint", updatePrintView);
     });
 
     function loadExamples() {
@@ -499,19 +465,6 @@
       };
     }
 
-    function updatePrintView() {
-      const dates = getSelectedDates();
-      const p = collectBasePayload();
-      document.getElementById("p-date").textContent = dates.join("、");
-      document.getElementById("p-weather").textContent = p.weather;
-      document.getElementById("p-dutyOfficer").textContent = p.dutyOfficer;
-      document.getElementById("p-phoneDuty").textContent = p.phoneDuty;
-      document.getElementById("p-absent").textContent = p.absent;
-      document.getElementById("p-yc").textContent = p.timeYucheng ? `${p.supervisorYucheng} (${p.timeYucheng})` : p.supervisorYucheng;
-      document.getElementById("p-sa").textContent = p.timeSafety ? `${p.supervisorSafety} (${p.timeSafety})` : p.supervisorSafety;
-      document.getElementById("p-notes").textContent = p.notes;
-    }
-
     document.getElementById("logForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const submitBtn = document.getElementById("submitBtn");
@@ -551,8 +504,6 @@
           });
         }
 
-        updatePrintView();
-
         statusMsg.className = "text-sm font-medium ml-1 text-emerald-600";
         statusMsg.textContent = `已送出 ${dates.length} 筆至雲端試算表！`;
       } catch (err) {
@@ -563,32 +514,6 @@
         submitBtn.textContent = "送出並寫入雲端試算表";
       }
     });
-
-    function copyLineSummary() {
-      const dates = getSelectedDates();
-      const p = collectBasePayload();
-      const ycStr = p.timeYucheng ? `${p.supervisorYucheng} (${p.timeYucheng})` : p.supervisorYucheng;
-      const saStr = p.timeSafety ? `${p.supervisorSafety} (${p.timeSafety})` : p.supervisorSafety;
-      const text = [
-        `【校安日誌】${dates.join("、")}`,
-        `天氣：${p.weather || ""}`,
-        `學校值星：${p.dutyOfficer || ""}`,
-        `電話值班：${p.phoneDuty || ""}`,
-        `未到人員：${p.absent}`,
-        `上級督導(育成)：${ycStr}`,
-        `上級督導(學安室/國教署)：${saStr}`,
-        `值勤狀況及處置：`,
-        `${p.notes || "（未填寫）"}`
-      ].join("\n");
-
-      navigator.clipboard.writeText(text).then(() => {
-        const statusMsg = document.getElementById("statusMsg");
-        statusMsg.className = "text-sm font-medium ml-1 text-emerald-600";
-        statusMsg.textContent = "已複製 LINE 摘要到剪貼簿！";
-      }).catch(() => {
-        alert("複製失敗，請手動複製。");
-      });
-    }
 
     function resetForm() {
       document.getElementById("logForm").reset();
