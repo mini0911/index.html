@@ -24,7 +24,7 @@
     <header class="bg-slate-900 text-white rounded-xl p-5 shadow-md mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold tracking-wide">校安日誌線上填報系統</h1>
-        <p class="text-slate-300 text-sm mt-1">填寫送出後將自動寫入雲端 Google 試算表（A～J 欄）。</p>
+        <p class="text-slate-300 text-sm mt-1">填寫送出後將自動寫入雲端 Google 試算表（A～J 欄），支援單日或五日批次填報。</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button type="button" onclick="window.print()" class="bg-slate-700 hover:bg-slate-600 text-white text-sm px-3.5 py-2 rounded-lg transition">列印 A4</button>
@@ -35,10 +35,43 @@
     <!-- 填報表單 -->
     <form id="logForm" class="bg-white rounded-xl shadow-sm p-5 md:p-7 space-y-6">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <!-- 日誌日期 -->
-        <div>
-          <label for="date" class="block text-sm font-semibold text-slate-700 mb-1.5">日誌日期 <span class="text-red-500">*</span></label>
-          <input type="date" id="date" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <!-- 日誌日期（支援單日／五日） -->
+        <div class="md:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label for="date" class="block text-sm font-semibold text-slate-700">日誌日期 <span class="text-red-500">*</span></label>
+            <div class="flex flex-wrap items-center gap-3">
+              <label class="inline-flex items-center gap-1.5 text-sm text-blue-700 font-medium cursor-pointer select-none">
+                <input type="checkbox" id="fiveDayMode" class="w-4 h-4 accent-blue-600" onchange="toggleFiveDayMode()">
+                <span>一次選五天</span>
+              </label>
+              <button type="button" id="fillConsecutiveBtn" onclick="fillConsecutiveFiveDays()" class="hidden text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-md transition">
+                依第 1 天帶入連續 5 天
+              </button>
+            </div>
+          </div>
+
+          <div id="dateInputsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5">
+            <div>
+              <span class="block text-xs text-slate-500 mb-1">第 1 天</span>
+              <input type="date" id="date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="extra-date hidden">
+              <span class="block text-xs text-slate-500 mb-1">第 2 天</span>
+              <input type="date" id="date2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="extra-date hidden">
+              <span class="block text-xs text-slate-500 mb-1">第 3 天</span>
+              <input type="date" id="date3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="extra-date hidden">
+              <span class="block text-xs text-slate-500 mb-1">第 4 天</span>
+              <input type="date" id="date4" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="extra-date hidden">
+              <span class="block text-xs text-slate-500 mb-1">第 5 天</span>
+              <input type="date" id="date5" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
         </div>
 
         <!-- 天氣 -->
@@ -110,7 +143,7 @@
       <!-- 上級督導、輔導-學安室 -->
       <div class="border-t border-slate-200 pt-5 grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label class="block text-sm font-semibold text-slate-700 mb-2">上級督導、輔導(人員)-學安室/國教署 <span class="text-red-500">*</span></label>
+          <label class="block text-sm font-semibold text-slate-700 mb-2">上級督導、輔導(人員)-學安室 <span class="text-red-500">*</span></label>
           <div class="space-y-2">
             <label class="inline-flex items-center gap-2 cursor-pointer text-sm">
               <input type="radio" name="saType" value="無查勤電話" checked class="w-4 h-4 accent-blue-600" onchange="toggleSupervisorInput('sa')">
@@ -121,12 +154,12 @@
                 <input type="radio" name="saType" value="其他" class="w-4 h-4 accent-blue-600" onchange="toggleSupervisorInput('sa')">
                 <span>其他：</span>
               </label>
-              <input type="text" id="saOther" disabled placeholder="請輸入督導/輔導人員/" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <input type="text" id="saOther" disabled placeholder="請輸入督導/輔導人員" class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
             </div>
           </div>
         </div>
         <div>
-          <label for="timeSafety" class="block text-sm font-semibold text-slate-700 mb-1.5">上級督導、輔導(時間)-學安室/國教署</label>
+          <label for="timeSafety" class="block text-sm font-semibold text-slate-700 mb-1.5">上級督導、輔導(時間)-學安室</label>
           <input type="time" id="timeSafety" disabled class="w-full rounded-lg border border-slate-300 px-3.5 py-2 disabled:bg-slate-100 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
       </div>
@@ -238,6 +271,49 @@
       window.addEventListener("beforeprint", updatePrintView);
     });
 
+    function toggleFiveDayMode() {
+      const isFive = document.getElementById("fiveDayMode").checked;
+      document.querySelectorAll(".extra-date").forEach(el => {
+        el.classList.toggle("hidden", !isFive);
+      });
+      document.getElementById("fillConsecutiveBtn").classList.toggle("hidden", !isFive);
+
+      if (isFive && !document.getElementById("date2").value) {
+        fillConsecutiveFiveDays();
+      } else if (!isFive) {
+        ["date2", "date3", "date4", "date5"].forEach(id => {
+          document.getElementById(id).value = "";
+        });
+      }
+    }
+
+    function fillConsecutiveFiveDays() {
+      const baseVal = document.getElementById("date").value;
+      if (!baseVal) return;
+      const [y, m, d] = baseVal.split("-").map(Number);
+      const baseDate = new Date(y, m - 1, d);
+
+      for (let i = 1; i < 5; i++) {
+        const next = new Date(baseDate);
+        next.setDate(baseDate.getDate() + i);
+        const yyyy = next.getFullYear();
+        const mm = String(next.getMonth() + 1).padStart(2, "0");
+        const dd = String(next.getDate()).padStart(2, "0");
+        document.getElementById(`date${i + 1}`).value = `${yyyy}-${mm}-${dd}`;
+      }
+    }
+
+    function getSelectedDates() {
+      const dates = [document.getElementById("date").value].filter(Boolean);
+      if (document.getElementById("fiveDayMode").checked) {
+        ["date2", "date3", "date4", "date5"].forEach(id => {
+          const val = document.getElementById(id).value;
+          if (val && !dates.includes(val)) dates.push(val);
+        });
+      }
+      return dates;
+    }
+
     function appendNoteExample(key) {
       const sample = NOTE_EXAMPLES[key];
       if (!sample) return;
@@ -265,7 +341,7 @@
       }
     }
 
-    function collectPayload() {
+    function collectBasePayload() {
       const allPresent = document.getElementById("allPresent").checked;
       const selectedAbsent = Array.from(document.querySelectorAll('input[name="absentStaff"]:checked')).map(el => el.value);
       const absentText = allPresent || selectedAbsent.length === 0 ? "全員正常出勤" : selectedAbsent.join("、");
@@ -279,7 +355,6 @@
       const timeSafety = saType === "其他" ? document.getElementById("timeSafety").value : "";
 
       return {
-        date: document.getElementById("date").value,
         weather: document.getElementById("weather").value,
         dutyOfficer: document.getElementById("dutyOfficer").value,
         phoneDuty: document.getElementById("phoneDuty").value,
@@ -293,8 +368,9 @@
     }
 
     function updatePrintView() {
-      const p = collectPayload();
-      document.getElementById("p-date").textContent = p.date;
+      const dates = getSelectedDates();
+      const p = collectBasePayload();
+      document.getElementById("p-date").textContent = dates.join("、");
       document.getElementById("p-weather").textContent = p.weather;
       document.getElementById("p-dutyOfficer").textContent = p.dutyOfficer;
       document.getElementById("p-phoneDuty").textContent = p.phoneDuty;
@@ -308,8 +384,14 @@
       e.preventDefault();
       const submitBtn = document.getElementById("submitBtn");
       const statusMsg = document.getElementById("statusMsg");
-      const payload = collectPayload();
+      const dates = getSelectedDates();
+      const base = collectBasePayload();
 
+      if (dates.length === 0) {
+        statusMsg.className = "text-sm font-medium ml-1 text-red-600";
+        statusMsg.textContent = "請至少選擇一個日誌日期";
+        return;
+      }
       if (document.querySelector('input[name="ycType"]:checked').value === "其他" && !document.getElementById("ycOther").value.trim()) {
         statusMsg.className = "text-sm font-medium ml-1 text-red-600";
         statusMsg.textContent = "請填寫育成督導/輔導人員姓名";
@@ -324,20 +406,23 @@
       submitBtn.disabled = true;
       submitBtn.textContent = "傳送至雲端中...";
       statusMsg.className = "text-sm font-medium ml-1 text-blue-600";
-      statusMsg.textContent = "正在寫入 Google 試算表...";
 
       try {
-        await fetch(GAS_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        });
+        for (let i = 0; i < dates.length; i++) {
+          const d = dates[i];
+          statusMsg.textContent = `正在寫入第 ${i + 1}/${dates.length} 筆（${d}）...`;
+          await fetch(GAS_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ ...base, date: d })
+          });
+        }
 
         updatePrintView();
 
         statusMsg.className = "text-sm font-medium ml-1 text-emerald-600";
-        statusMsg.textContent = "已送出至雲端試算表！";
+        statusMsg.textContent = `已送出 ${dates.length} 筆至雲端試算表！`;
       } catch (err) {
         statusMsg.className = "text-sm font-medium ml-1 text-red-600";
         statusMsg.textContent = "傳送失敗，請檢查網路連線後再試。";
@@ -348,11 +433,12 @@
     });
 
     function copyLineSummary() {
-      const p = collectPayload();
+      const dates = getSelectedDates();
+      const p = collectBasePayload();
       const ycStr = p.timeYucheng ? `${p.supervisorYucheng} (${p.timeYucheng})` : p.supervisorYucheng;
       const saStr = p.timeSafety ? `${p.supervisorSafety} (${p.timeSafety})` : p.supervisorSafety;
       const text = [
-        `【校安日誌】${p.date || ""}`,
+        `【校安日誌】${dates.join("、")}`,
         `天氣：${p.weather || ""}`,
         `學校值星：${p.dutyOfficer || ""}`,
         `電話值班：${p.phoneDuty || ""}`,
@@ -374,6 +460,8 @@
 
     function resetForm() {
       document.getElementById("logForm").reset();
+      document.getElementById("fiveDayMode").checked = false;
+      toggleFiveDayMode();
       document.getElementById("allPresent").checked = true;
       toggleSupervisorInput("yc");
       toggleSupervisorInput("sa");
