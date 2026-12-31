@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>服儀點放單線上系統</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -17,9 +15,53 @@
       color: #111;
     }
 
-    /* ── 線上操作面板（列印時自動隱藏） ── */
+    /* ── 線上登入畫面 ── */
+    .login-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 16px;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+
+    .login-card h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      color: #111827;
+    }
+
+    .login-card p {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: #6b7280;
+    }
+
+    .login-card .field {
+      margin-bottom: 12px;
+    }
+
+    .login-error {
+      color: #dc2626;
+      font-size: 13px;
+      min-height: 18px;
+      margin-bottom: 8px;
+    }
+
     .control-panel {
-      max-width: 900px;
+      max-width: 920px;
       margin: 0 auto 24px;
       background: #fff;
       border-radius: 10px;
@@ -28,8 +70,17 @@
       font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
     }
 
+    .panel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
     .control-panel h2 {
-      margin: 0 0 14px;
+      margin: 0;
       font-size: 20px;
       color: #1f2937;
     }
@@ -56,6 +107,7 @@
 
     .field input,
     .field textarea {
+      width: 100%;
       padding: 8px 10px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
@@ -72,25 +124,11 @@
       transition: opacity 0.15s;
     }
 
-    .btn:hover {
-      opacity: 0.9;
-    }
-
-    .btn-primary {
-      background: #2563eb;
-      color: #fff;
-    }
-
-    .btn-success {
-      background: #059669;
-      color: #fff;
-    }
-
-    .btn-dark {
-      background: #111827;
-      color: #fff;
-    }
-
+    .btn:hover { opacity: 0.9; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-success { background: #059669; color: #fff; }
+    .btn-dark { background: #111827; color: #fff; }
+    .btn-muted { background: #e5e7eb; color: #1f2937; }
     .btn-danger {
       background: #dc2626;
       color: #fff;
@@ -193,9 +231,7 @@
       height: 26px;
     }
 
-    table.form-table th {
-      font-weight: 400;
-    }
+    table.form-table th { font-weight: 400; }
 
     .col-class { width: 10%; }
     .col-id { width: 12%; }
@@ -214,22 +250,15 @@
       margin-top: 10px;
     }
 
-    /* ── 列印樣式：鎖定 A4 直式一頁兩張 ── */
     @page {
       size: A4 portrait;
       margin: 0;
     }
 
     @media print {
-      body {
-        background: #fff;
-        padding: 0;
-      }
-
-      .control-panel {
-        display: none !important;
-      }
-
+      body { background: #fff; padding: 0; }
+      .login-overlay,
+      .control-panel { display: none !important; }
       .a4-page {
         width: 210mm;
         height: 296mm;
@@ -242,9 +271,40 @@
 </head>
 <body>
 
-  <!-- 線上操作面板 -->
+  <!-- 線上登入彈窗 -->
+  <div class="login-overlay" id="loginOverlay">
+    <form class="login-card" onsubmit="handleLogin(event)">
+      <h2>學安室線上登入</h2>
+      <p>請輸入帳號與密碼後進入服儀點放單系統</p>
+      <div class="field">
+        <label for="loginUser">帳號</label>
+        <input id="loginUser" type="text" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="loginPass">密碼</label>
+        <input id="loginPass" type="password" autocomplete="current-password" required />
+      </div>
+      <div class="login-error" id="loginError"></div>
+      <button class="btn btn-primary" type="submit" style="width: 100%;">登入系統</button>
+    </form>
+  </div>
+
   <div class="control-panel">
-    <h2>服儀點放單 線上登錄與 PDF 產生器（A4 一頁兩張）</h2>
+    <div class="panel-top">
+      <h2>服儀點放單 線上登錄與 PDF 產生器（A4 一頁兩張）</h2>
+      <div>
+        <span id="currentUserLabel" style="font-size: 13px; color: #374151; margin-right: 8px;"></span>
+        <button class="btn btn-muted" onclick="logout()">登出</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field" style="flex: 1; min-width: 280px;">
+        <label>Apps Script 雲端 API 網址（已綁定）</label>
+        <input id="gasUrlInput" type="text" />
+      </div>
+      <button class="btn btn-dark" onclick="testGasConnection()">測試雲端連線</button>
+    </div>
 
     <div class="row">
       <div class="field">
@@ -280,21 +340,19 @@
     <div class="entry-list" id="entryChips"></div>
   </div>
 
-  <!-- A4 直式（兩張為一頁） -->
   <div class="page-wrapper">
     <div class="a4-page">
       <!-- 第一張 -->
       <div class="slip">
         <div>
           <div class="header-block">
-            <p class="header-title"><span class="displayTitleDate">1230</span>服儀點放單</p>
+            <p class="header-title"><span class="displayTitleDate">1231</span>服儀點放單</p>
             <ul class="header-rules">
               <li>1. 冊列名單請於當日放學完成生活輔導，如有狀況請洽輔導校安。</li>
               <li>2. 持續累犯且未完成生活輔導者則不得進行任何改過銷過。</li>
               <li>3. 欲進行改過銷過者需先完成未完成之服儀點放。</li>
             </ul>
           </div>
-
           <table class="form-table">
             <thead>
               <tr>
@@ -309,25 +367,22 @@
             <tbody class="tableBody"></tbody>
           </table>
         </div>
-
         <div class="footer-note">請服儀不合格者攜帶本單至學安室實施生活輔導</div>
       </div>
 
-      <!-- 中間裁切線 -->
       <div class="cut-line"></div>
 
       <!-- 第二張（同步內容） -->
       <div class="slip">
         <div>
           <div class="header-block">
-            <p class="header-title"><span class="displayTitleDate">1230</span>服儀點放單</p>
+            <p class="header-title"><span class="displayTitleDate">1231</span>服儀點放單</p>
             <ul class="header-rules">
               <li>1. 冊列名單請於當日放學完成生活輔導，如有狀況請洽輔導校安。</li>
               <li>2. 持續累犯且未完成生活輔導者則不得進行任何改過銷過。</li>
               <li>3. 欲進行改過銷過者需先完成未完成之服儀點放。</li>
             </ul>
           </div>
-
           <table class="form-table">
             <thead>
               <tr>
@@ -342,7 +397,6 @@
             <tbody class="tableBody"></tbody>
           </table>
         </div>
-
         <div class="footer-note">請服儀不合格者攜帶本單至學安室實施生活輔導</div>
       </div>
     </div>
@@ -350,7 +404,51 @@
 
   <script>
     const GAS_URL = "https://script.google.com/macros/s/AKfycbw5xEWwX3CvmN_sWtUbuw4emi4ze49TlQ8r2hBPcrzgsaNYiXrbphq5bI-wNWp2M_k/exec";
+    const AUTH_USERS = {
+      "admin": "1151",
+      "safety": "1230"
+    };
+    const SESSION_KEY = "dresscode_auth_user";
+
     const rowsData = [];
+
+    function checkAuth() {
+      const saved = sessionStorage.getItem(SESSION_KEY);
+      const overlay = document.getElementById("loginOverlay");
+      const label = document.getElementById("currentUserLabel");
+      if (saved && AUTH_USERS[saved]) {
+        overlay.style.display = "none";
+        label.textContent = `已登入：${saved}`;
+      } else {
+        overlay.style.display = "flex";
+        label.textContent = "";
+      }
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const user = document.getElementById("loginUser").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      const errEl = document.getElementById("loginError");
+      if (AUTH_USERS[user] && AUTH_USERS[user] === pass) {
+        sessionStorage.setItem(SESSION_KEY, user);
+        errEl.textContent = "";
+        checkAuth();
+      } else {
+        errEl.textContent = "帳號或密碼錯誤。";
+      }
+    }
+
+    function logout() {
+      sessionStorage.removeItem(SESSION_KEY);
+      document.getElementById("loginUser").value = "";
+      document.getElementById("loginPass").value = "";
+      checkAuth();
+    }
+
+    function getGasUrl() {
+      return (document.getElementById("gasUrlInput").value || GAS_URL).trim();
+    }
 
     function updateTitleDates(val) {
       document.querySelectorAll(".displayTitleDate").forEach(el => {
@@ -365,10 +463,8 @@
       const titleInput = document.getElementById("titleDate");
       titleInput.value = `${mm}${dd}`;
       updateTitleDates(titleInput.value);
-
-      titleInput.addEventListener("input", () => {
-        updateTitleDates(titleInput.value);
-      });
+      titleInput.addEventListener("input", () => updateTitleDates(titleInput.value));
+      document.getElementById("gasUrlInput").value = GAS_URL;
     }
 
     function getSlashDate() {
@@ -380,15 +476,26 @@
       return `${now.getMonth() + 1}/${now.getDate()}`;
     }
 
+    function setStatus(msg) {
+      document.getElementById("statusMsg").textContent = msg;
+    }
+
     async function fetchStudent(studentId) {
-      const url = `${GAS_URL}?id=${encodeURIComponent(studentId)}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("雲端連線失敗");
+      const baseUrl = getGasUrl();
+      const res = await fetch(`${baseUrl}?id=${encodeURIComponent(studentId)}`);
+      if (!res.ok) throw new Error("Apps Script 連線失敗");
       return await res.json();
     }
 
-    function setStatus(msg) {
-      document.getElementById("statusMsg").textContent = msg;
+    async function testGasConnection() {
+      setStatus("正在測試 Apps Script 連線...");
+      try {
+        const res = await fetch(getGasUrl());
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setStatus("雲端連線正常，可開始查詢學號。");
+      } catch (err) {
+        setStatus(`連線失敗（${err.message}），請確認部署權限是否為「所有人」。`);
+      }
     }
 
     async function addSingle() {
@@ -396,10 +503,7 @@
       const reasonEl = document.getElementById("reasonInput");
       const staffEl = document.getElementById("staffOverride");
       const sid = idEl.value.trim();
-      if (!sid) {
-        setStatus("請先輸入學號。");
-        return;
-      }
+      if (!sid) { setStatus("請先輸入學號。"); return; }
 
       setStatus(`正在從雲端查詢學號 ${sid}...`);
       try {
@@ -414,11 +518,11 @@
 
         rowsData.push({ cls, sid, name, reason, staff });
         renderTable();
-        setStatus(`已新增：${cls} ${sid} ${name}`);
+        setStatus(name ? `已新增：${cls} ${sid} ${name}` : `查無 ${sid}，已新增空白列供手動確認。`);
         idEl.value = "";
         idEl.focus();
       } catch (err) {
-        setStatus(`查詢失敗（${err.message}），已先建立空白資料列供手動檢查。`);
+        setStatus(`查詢失敗（${err.message}），已新增空白列供手動確認。`);
         const rawReason = reasonEl.value.trim();
         rowsData.push({
           cls: "",
@@ -494,9 +598,7 @@
             </tr>
           `).join("");
 
-      tbodies.forEach(tbody => {
-        tbody.innerHTML = rowsHtml;
-      });
+      tbodies.forEach(tbody => { tbody.innerHTML = rowsHtml; });
 
       rowsData.forEach((row, idx) => {
         const chip = document.createElement("span");
@@ -507,12 +609,10 @@
     }
 
     document.getElementById("studentId").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        addSingle();
-      }
+      if (e.key === "Enter") { e.preventDefault(); addSingle(); }
     });
 
+    checkAuth();
     initDates();
     renderTable();
   </script>
